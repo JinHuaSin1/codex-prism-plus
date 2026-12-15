@@ -17,7 +17,7 @@
 > - **This repository is an independent community fork / modification** of [**XiGuaOhh/codex-prism**](https://github.com/XiGuaOhh/codex-prism) (`v0.2.2`, modified `2026-12-15`) adding local token telemetry, an interactive 3D test-tube context popover, and a Home-view weekly usage heatmap. It is **not affiliated with, endorsed by, or an official release of XiGuaOhh, RMvdesi, or OpenAI LLC**.
 > - **Codex Prism is an independent, unofficial open-source port** of [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) by [**RMvdesi**](https://github.com/RMvdesi) adapted for **OpenAI Codex Desktop** (Windows MSIX).
 > - Licensed as a whole under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. Full upstream attributions and derivative modification notices are preserved in [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE), and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
-> - **Upstream Assets Note**: The bundled sponsor QR codes and **Live UI updates** still point to upstream `XiGuaOhh/codex-prism`. Avoid applying upstream Live UI updates if you want to keep these local fork features active.
+> - **Upstream Updater Note**: **Live UI updates** still point to upstream `XiGuaOhh/codex-prism`. Avoid applying upstream Live UI updates if you want to keep these local fork features active.
 
 ---
 
@@ -77,7 +77,7 @@ Use **Alt + Shift + P** or the title bar prism. Drag the left edge to resize the
 | Pets | The cat and Clawd pair is the default. Turn on Custom team and click portraits to choose 1–4 companions. Drag names or press the arrow keys to reorder. Click a name to lead task reactions. Turn the switch off to restore Solo, Pair or All. Winter wardrobe lets you dress each pet individually. Typing snow has its own switch. Try dragging, holding, stacking, miniature crabs, 11 time-based ornaments and the discovery log. |
 | System | Enable Prism, choose language, restore hidden tabs, support the project or reset appearance without losing the gallery and favorites. |
 
-Under **System → Support Codex Prism**, [GitHub Star](https://github.com/XiGuaOhh/codex-prism) opens the repository so you can star it yourself. Choose **Sponsor** to show the bundled WeChat or Alipay code and scan it with your phone. The codes stay hidden by default. Prism does not handle payments or record donations.
+Under **System → Support Codex Prism**, [GitHub Star](https://github.com/965757028/codex-prism) opens this repository so you can star it yourself or copy the repository link.
 
 Imported copies and thumbnails stay under `%USERPROFILE%\.codex-prism\wallpapers`. Removing an import deletes its managed copy and retains source files and migrated backups. Discovery progress uses Prism-specific local storage keys. Wallpaper starts off. Use the compatibility probe below to check anchors after a host update.
 

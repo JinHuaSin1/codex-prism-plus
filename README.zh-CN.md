@@ -17,7 +17,7 @@
 > - **本仓库是基于 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism)（v0.2.2）的个人二次开发版本**（修改日期：`2026-12-15`），并在保留上游全部功能的基础上新增了本机 Token 实时统计、实体试管弹窗与首页用量热力图。本仓库**非 XiGuaOhh、RMvdesi 或 OpenAI LLC 的官方发布版本**。
 > - **Codex Prism 是独立开源的非官方衍生移植项目**，移植了 [**RMvdesi**](https://github.com/RMvdesi) 的 [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) 的像素伙伴、棱镜边光、波纹与光标等模块，并针对 **OpenAI Codex Desktop**（Windows MSIX）重做了面板、壁纸和窗口适配。本项目**与 OpenAI LLC 及 RMvdesi 均无任何官方隶属或背书关系**。
 > - 本项目整体遵循 **GNU General Public License v3.0（`GPL-3.0-only`）** 开源，所有上游版权声明、衍生修改说明与第三方开源致谢均完整保留于 [`LICENSE`](./LICENSE)、[`NOTICE`](./NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。
-> - **关于上游功能提示**：面板内的「赞助」二维码与「界面热更新」仍指向原上游项目 `XiGuaOhh/codex-prism`。使用本修改版时请勿点击「界面热更新」安装上游包，以免覆盖本地新增功能。
+> - **关于上游热更新提示**：面板内的「界面热更新」仍指向原上游项目 `XiGuaOhh/codex-prism`。使用本修改版时请勿点击「界面热更新」安装上游包，以免覆盖本地新增功能。
 
 ---
 
@@ -78,7 +78,7 @@
 | 伙伴 | 默认是紫猫和 Clawd。打开「自由编队」可点头像任选 1～4 只，拖动名字或用左右键排序。点名字可换领队，领队负责任务动作。关闭后恢复原先的单只、双宠或全员预设。打开「全员冬装」后还能单独换装，「打字落雪」另有开关。另有迷你蟹、11 种昼夜摆件和互动图鉴。可点击、长按、拖动或堆叠伙伴。 |
 | 系统 | 总开关、语言、页签管理、支持项目与界面重置。重置会保留图库和收藏。 |
 
-在 **系统 → 支持项目** 里，点击 [GitHub Star](https://github.com/XiGuaOhh/codex-prism) 可打开仓库，登录后在 GitHub 上手动点 Star。也可以点击 **赞助**，选择微信赞赏或支付宝，用手机扫码。两张码随插件提供，默认收起。插件不处理支付，也不记录赞助信息。
+在 **系统 → 支持项目** 里，点击 [GitHub Star](https://github.com/965757028/codex-prism) 可打开本仓库，登录后在 GitHub 上手动点 Star，也可一键复制仓库链接。
 
 导入的副本和缩略图保存在 `%USERPROFILE%\.codex-prism\wallpapers`。移除会删除图库里的导入副本，保留源文件和迁移备份。互动进度保存在本机窗口的 Prism 专用存储键中。壁纸默认关闭。应用更新后可以通过下文的探针检查布局兼容性。
 

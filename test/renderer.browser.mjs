@@ -78,7 +78,7 @@ test('System shows local support codes only on request and leaves starring to Gi
   await page.setViewportSize({width:1060,height:550});
   await page.keyboard.press('Alt+Shift+p');
   await page.locator('[data-tab=system]').click();
-  const repo='https://github.com/XiGuaOhh/codex-prism';
+  const repo='https://github.com/965757028/codex-prism';
   const star=page.getByRole('link',{name:'GitHub Star'});
   assert.equal(await star.getAttribute('href'),repo);
   assert.equal(await star.getAttribute('target'),'_blank');
@@ -88,30 +88,9 @@ test('System shows local support codes only on request and leaves starring to Gi
   }));
   await page.getByRole('button',{name:'复制仓库链接'}).click();
   assert.equal(await page.evaluate(()=>window.copied),repo);
-  const open=page.getByRole('button',{name:'赞助',exact:true});
-  const code=page.locator('.support-code img');
-  assert.equal(await open.getAttribute('aria-expanded'),'false');
-  assert.equal(await code.getAttribute('src'),null);
-  await open.press('Enter');
-  assert.equal(await open.getAttribute('aria-expanded'),'true');
-  for (const [method,w,h] of [['微信赞赏',1037,1037],['支付宝',1080,1620],['微信赞赏',1037,1037]]) {
-    const option=page.getByRole('button',{name:method,exact:true});
-    await option.press('Space');
-    assert.equal(await option.getAttribute('aria-pressed'),'true');
-    assert.deepEqual(await code.evaluate(async img=>{
-      await img.decode();
-      return [img.src.startsWith('data:image/'),img.naturalWidth,img.naturalHeight];
-    }),[true,w,h]);
-    const box=await page.locator('.support-paper').boundingBox();
-    assert.ok(box.y>0 && box.y+box.height<=550 && box.width===box.height);
-  }
-  await open.click();
-  assert.equal(await code.getAttribute('src'),null);
-  await open.click();
+  assert.equal(await page.getByRole('button',{name:'赞助',exact:true}).count(),0);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Alt+Shift+p');
-  assert.equal(await open.getAttribute('aria-expanded'),'false');
-  assert.equal(await code.getAttribute('src'),null);
   assert.deepEqual(requests,[]);
 });
 

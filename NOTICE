@@ -29,6 +29,8 @@ Modifications recorded on 2026-12-15:
   - Added Windows single-file desktop installer & manager (`src/desktop/CodexPrismApp.cs`,
     `src/tools/build-desktop-exe.mjs`) compiling standalone (bundled `node.exe`)
     and lite editions via built-in .NET Framework `csc.exe`.
+  - Removed bundled upstream sponsor QR codes (`src/runtime/support/`) and
+    pointed the Dock Support card link to this fork repository.
   - Wired configuration schema, Prism Dock toggles, daemon state sync, bundle
     compiler entries, and unit tests (`src/config/schema.mjs`,
     `config.example.json`, `src/daemon/daemon.mjs`, `src/runtime/bundle-compiler.mjs`,
