@@ -31,6 +31,9 @@ Modifications recorded on 2026-12-15:
     and lite editions via built-in .NET Framework `csc.exe`.
   - Removed bundled upstream sponsor QR codes (`src/runtime/support/`) and
     pointed the Dock Support card link to this fork repository.
+  - Switched Live UI updates (`src/updates/release.mjs`, `src/updates/publisher.pub`,
+    `src/tools/publisher-key.ps1`) to this fork repository (`965757028/codex-prism`)
+    with its own publisher signing key.
   - Wired configuration schema, Prism Dock toggles, daemon state sync, bundle
     compiler entries, and unit tests (`src/config/schema.mjs`,
     `config.example.json`, `src/daemon/daemon.mjs`, `src/runtime/bundle-compiler.mjs`,

@@ -17,7 +17,7 @@
 > - **本仓库是基于 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism)（v0.2.2）的个人二次开发版本**（修改日期：`2026-12-15`），并在保留上游全部功能的基础上新增了本机 Token 实时统计、实体试管弹窗与首页用量热力图。本仓库**非 XiGuaOhh、RMvdesi 或 OpenAI LLC 的官方发布版本**。
 > - **Codex Prism 是独立开源的非官方衍生移植项目**，移植了 [**RMvdesi**](https://github.com/RMvdesi) 的 [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) 的像素伙伴、棱镜边光、波纹与光标等模块，并针对 **OpenAI Codex Desktop**（Windows MSIX）重做了面板、壁纸和窗口适配。本项目**与 OpenAI LLC 及 RMvdesi 均无任何官方隶属或背书关系**。
 > - 本项目整体遵循 **GNU General Public License v3.0（`GPL-3.0-only`）** 开源，所有上游版权声明、衍生修改说明与第三方开源致谢均完整保留于 [`LICENSE`](./LICENSE)、[`NOTICE`](./NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。
-> - **关于上游热更新提示**：面板内的「界面热更新」仍指向原上游项目 `XiGuaOhh/codex-prism`。使用本修改版时请勿点击「界面热更新」安装上游包，以免覆盖本地新增功能。
+> - **关于界面热更新**：面板内的「界面热更新」已指向本仓库 [`965757028/codex-prism`](https://github.com/965757028/codex-prism/releases) 并绑定本分支发布签名公钥（指纹 `71db8916ab52d1ed`）。发布新版本界面热更新时，Tag 请使用纯三段版本号（如 `v0.2.3`）并附带 `npm run update:pack` 生成的 `codex-prism-ui.json`。
 
 ---
 
@@ -176,7 +176,7 @@ npm run probe
 
 v0.2.0 和 v0.2.1 均可直接热更新到 v0.2.2，无需手动下载或导入签名界面包。`npm run probe` 新增的侧栏和标题栏检查随 v0.2.2 完整包提供。
 
-1. 按 **Alt + Shift + P**，进入 **系统 → 界面热更新**。点击 **检查更新** 才会请求 [项目的正式发布版本](https://github.com/XiGuaOhh/codex-prism/releases)。启动、打开面板和空闲时都不会自动检查。
+1. 按 **Alt + Shift + P**，进入 **系统 → 界面热更新**。点击 **检查更新** 才会请求 [本仓库的正式发布版本](https://github.com/965757028/codex-prism/releases)。启动、打开面板和空闲时都不会自动检查。
 2. 核对版本和大小，选择更新并确认。确认后，守护进程下载界面包，验证维护者签名、版本和文件列表，再在已连接的主窗口、独立对话窗口切换。无需关闭 Codex。壁纸可能短暂重新载入。请先完成壁纸导入。
 3. 当前窗口全部通过检查后才保存版本。可在同一位置离线回退一次。若切换失败，Prism 会尝试恢复已切换的窗口。若面板无法打开，请在安装目录运行 `npm run update:reset`，将缓存移到备份文件，恢复安装包自带的界面。命令仅在 Prism 后台原本运行时重新启动它。设置和壁纸保留。
 

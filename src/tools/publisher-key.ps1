@@ -1,7 +1,7 @@
 # Maintainers only. The Windows user key never leaves CNG. GPL-3.0-only
 param([ValidateSet('init','sign')][string]$Action, [string]$Digest)
 $ErrorActionPreference = 'Stop'
-$name = 'XiGuaOhh.CodexPrism.UI.v1'
+$name = 'CodexPrism.965757028.UI.v1'
 if ([System.Security.Cryptography.CngKey]::Exists($name)) {
   $key = [System.Security.Cryptography.CngKey]::Open($name)
 } elseif ($Action -eq 'init') {
