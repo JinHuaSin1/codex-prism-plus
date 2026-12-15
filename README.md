@@ -37,6 +37,16 @@ All telemetry is computed locally from Codex session logs without altering offic
     - `CodexPrism-v0.2.2-Setup-Lite.exe` (lightweight build without `node.exe`; uses system Node.js >= 22)
   - Provides custom install directory selection, one-click install/update, launch `Codex (Prism)`, status diagnostics, stop daemon, uninstall (with optional purge), and an installed lightweight Start Menu manager.
 
+### Fork Feature Previews
+
+**Composer Token Telemetry Pill & 3D Test-Tube Popover**
+
+<img width="708" height="419" alt="Codex Prism 3D test-tube context popover and inline token pill" src="https://github.com/user-attachments/assets/79deaca8-3513-4ce7-bd2b-2d763e7c2805" />
+
+**Home Usage Heatmap Card (Mounted Above Home Composer, Synced with Prism Palette)**
+
+<img width="988" height="821" alt="Codex Prism Home local usage heatmap" src="https://github.com/user-attachments/assets/f8b765c8-ef08-44a3-8619-f868da24b814" />
+
 ---
 
 ## Get v0.2.2

@@ -38,6 +38,16 @@
     - `CodexPrism-v0.2.2-Setup-Lite.exe`（轻量版，不含 `node.exe`，复用系统 Node.js >= 22）
   - 支持自选安装目录、一键安装/更新、一键启动 `Codex (Prism)`、状态诊断、停止后台与保留/清理壁纸卸载，并在开始菜单提供轻量「Codex Prism 管理」面板。
 
+### 新增功能预览
+
+**输入框底栏 Token 统计条 & 3D 实体试管弹窗**
+
+<img width="708" height="419" alt="Codex Prism 3D 实体试管弹窗与底栏 Token 统计条" src="https://github.com/user-attachments/assets/79deaca8-3513-4ce7-bd2b-2d763e7c2805" />
+
+**首页用量热力图卡片（挂载于输入框上方，跟随 Prism 配色）**
+
+<img width="988" height="821" alt="Codex Prism 首页本机用量热力图" src="https://github.com/user-attachments/assets/f8b765c8-ef08-44a3-8619-f868da24b814" />
+
 ---
 
 ## v0.2.2 下载与升级
