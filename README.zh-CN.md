@@ -17,7 +17,7 @@
 > - **本仓库是基于 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism)（v0.2.2）的个人二次开发版本**（修改日期：`2026-12-15`），并在保留上游全部功能的基础上新增了本机 Token 实时统计、实体试管弹窗与首页用量热力图。本仓库**非 XiGuaOhh、RMvdesi 或 OpenAI LLC 的官方发布版本**。
 > - **Codex Prism 是独立开源的非官方衍生移植项目**，移植了 [**RMvdesi**](https://github.com/RMvdesi) 的 [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) 的像素伙伴、棱镜边光、波纹与光标等模块，并针对 **OpenAI Codex Desktop**（Windows MSIX）重做了面板、壁纸和窗口适配。本项目**与 OpenAI LLC 及 RMvdesi 均无任何官方隶属或背书关系**。
 > - 本项目整体遵循 **GNU General Public License v3.0（`GPL-3.0-only`）** 开源，所有上游版权声明、衍生修改说明与第三方开源致谢均完整保留于 [`LICENSE`](./LICENSE)、[`NOTICE`](./NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。
-> - **关于界面热更新**：面板内的「界面热更新」已指向本仓库 [`965757028/codex-prism`](https://github.com/965757028/codex-prism/releases) 并绑定本分支发布签名公钥（指纹 `71db8916ab52d1ed`）。发布新版本界面热更新时，Tag 请使用纯三段版本号（如 `v0.2.3`）并附带 `npm run update:pack` 生成的 `codex-prism-ui.json`。
+> - **关于界面热更新**：面板内的「界面热更新」已指向本仓库 [`965757028/codex-prism-plus`](https://github.com/965757028/codex-prism-plus/releases) 并绑定本分支发布签名公钥（指纹 `71db8916ab52d1ed`）。发布新版本界面热更新时，Tag 请使用纯三段版本号（如 `v0.2.3`）并附带 `npm run update:pack` 生成的 `codex-prism-ui.json`。
 
 ---
 
@@ -33,7 +33,7 @@
   - 顶部支持 **概览 / 模型** 页签切换、**项目筛选**、**全部 / 30 天 / 7 天**时间筛选与紧凑/完整模式切换，概览展示会话数、活跃天数、Token 总量、缓存命中率、单日峰值与最常用模型。
   - 优先合并本地 `%USERPROFILE%\.codex\sessions\**\*.jsonl` 与只读查询 `%USERPROFILE%\.codex\state_*.sqlite` 历史会话，并在 `%USERPROFILE%\.codex-prism\heatmap-cache.json` 持久化增量缓存。
 - **Windows 单文件桌面安装包 / 管理器**：
-  - 预编译安装包可在 [本分支 Releases](https://github.com/965757028/codex-prism/releases) 下载，或在仓库目录运行 `npm.cmd run build:exe`（仅使用 Windows 自带 `.NET Framework csc.exe`，零第三方打包依赖），即可在 `dist/` 生成两个单文件图形安装器：
+  - 预编译安装包可在 [本分支 Releases](https://github.com/965757028/codex-prism-plus/releases) 下载，或在仓库目录运行 `npm.cmd run build:exe`（仅使用 Windows 自带 `.NET Framework csc.exe`，零第三方打包依赖），即可在 `dist/` 生成两个单文件图形安装器：
     - `CodexPrism-v0.2.2-Setup-Standalone.exe`（内置便携 `node.exe`，免装 Node.js 双击即用）
     - `CodexPrism-v0.2.2-Setup-Lite.exe`（轻量版，不含 `node.exe`，复用系统 Node.js >= 22）
   - 支持自选安装目录、一键安装/更新、一键启动 `Codex (Prism)`、状态诊断、停止后台与保留/清理壁纸卸载，并在开始菜单提供轻量「Codex Prism 管理」面板。
@@ -88,7 +88,7 @@
 | 伙伴 | 默认是紫猫和 Clawd。打开「自由编队」可点头像任选 1～4 只，拖动名字或用左右键排序。点名字可换领队，领队负责任务动作。关闭后恢复原先的单只、双宠或全员预设。打开「全员冬装」后还能单独换装，「打字落雪」另有开关。另有迷你蟹、11 种昼夜摆件和互动图鉴。可点击、长按、拖动或堆叠伙伴。 |
 | 系统 | 总开关、语言、页签管理、支持项目与界面重置。重置会保留图库和收藏。 |
 
-在 **系统 → 支持项目** 里，点击 [GitHub Star](https://github.com/965757028/codex-prism) 可打开本仓库，登录后在 GitHub 上手动点 Star，也可一键复制仓库链接。
+在 **系统 → 支持项目** 里，点击 [GitHub Star](https://github.com/965757028/codex-prism-plus) 可打开本仓库，登录后在 GitHub 上手动点 Star，也可一键复制仓库链接。
 
 导入的副本和缩略图保存在 `%USERPROFILE%\.codex-prism\wallpapers`。移除会删除图库里的导入副本，保留源文件和迁移备份。互动进度保存在本机窗口的 Prism 专用存储键中。壁纸默认关闭。应用更新后可以通过下文的探针检查布局兼容性。
 
@@ -164,7 +164,7 @@
 
 ```powershell
 # 仅从远程仓库安装时执行以下两行
-git clone https://github.com/965757028/codex-prism.git
+git clone https://github.com/965757028/codex-prism-plus.git
 cd codex-prism
 
 # 1. 一键安装快捷方式、注册登录自启守护并立即挂载到当前 Codex
@@ -186,7 +186,7 @@ npm run probe
 
 v0.2.0 和 v0.2.1 均可直接热更新到 v0.2.2，无需手动下载或导入签名界面包。`npm run probe` 新增的侧栏和标题栏检查随 v0.2.2 完整包提供。
 
-1. 按 **Alt + Shift + P**，进入 **系统 → 界面热更新**。点击 **检查更新** 才会请求 [本仓库的正式发布版本](https://github.com/965757028/codex-prism/releases)。启动、打开面板和空闲时都不会自动检查。
+1. 按 **Alt + Shift + P**，进入 **系统 → 界面热更新**。点击 **检查更新** 才会请求 [本仓库的正式发布版本](https://github.com/965757028/codex-prism-plus/releases)。启动、打开面板和空闲时都不会自动检查。
 2. 核对版本和大小，选择更新并确认。确认后，守护进程下载界面包，验证维护者签名、版本和文件列表，再在已连接的主窗口、独立对话窗口切换。无需关闭 Codex。壁纸可能短暂重新载入。请先完成壁纸导入。
 3. 当前窗口全部通过检查后才保存版本。可在同一位置离线回退一次。若切换失败，Prism 会尝试恢复已切换的窗口。若面板无法打开，请在安装目录运行 `npm run update:reset`，将缓存移到备份文件，恢复安装包自带的界面。命令仅在 Prism 后台原本运行时重新启动它。设置和壁纸保留。
 

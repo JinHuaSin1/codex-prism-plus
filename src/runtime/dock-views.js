@@ -479,7 +479,7 @@ function mascotView(ui) {
   ];
 }
 function supportCard(ui) {
-  const repo = 'https://github.com/965757028/codex-prism';
+  const repo = 'https://github.com/965757028/codex-prism-plus';
   const star = el('a','chip project-star',icon('star',15),'GitHub Star');
   Object.assign(star, { href:repo, target:'_blank', rel:'noopener noreferrer', title:repo });
   star.dataset.focus='project-star';

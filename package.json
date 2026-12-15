@@ -7,11 +7,11 @@
   "author": "XiGuaOhh (Ported from RMvdesi/obsidian-prism)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/965757028/codex-prism.git"
+    "url": "git+https://github.com/965757028/codex-prism-plus.git"
   },
-  "homepage": "https://github.com/965757028/codex-prism#readme",
+  "homepage": "https://github.com/965757028/codex-prism-plus#readme",
   "bugs": {
-    "url": "https://github.com/965757028/codex-prism/issues"
+    "url": "https://github.com/965757028/codex-prism-plus/issues"
   },
   "engines": {
     "node": ">=22.0.0"

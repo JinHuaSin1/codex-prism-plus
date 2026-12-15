@@ -78,7 +78,7 @@ test('System shows local support codes only on request and leaves starring to Gi
   await page.setViewportSize({width:1060,height:550});
   await page.keyboard.press('Alt+Shift+p');
   await page.locator('[data-tab=system]').click();
-  const repo='https://github.com/965757028/codex-prism';
+  const repo='https://github.com/965757028/codex-prism-plus';
   const star=page.getByRole('link',{name:'GitHub Star'});
   assert.equal(await star.getAttribute('href'),repo);
   assert.equal(await star.getAttribute('target'),'_blank');
