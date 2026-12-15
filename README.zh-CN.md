@@ -42,11 +42,11 @@
 
 **输入框底栏 Token 统计条 & 3D 实体试管弹窗**
 
-<img width="708" height="419" alt="Codex Prism 3D 实体试管弹窗与底栏 Token 统计条" src="https://github.com/user-attachments/assets/79deaca8-3513-4ce7-bd2b-2d763e7c2805" />
+<img width="708" height="419" alt="Codex Prism 3D 实体试管弹窗与底栏 Token 统计条" src="https://github.com/user-attachments/assets/68a131c6-6ca4-4c44-b9bd-d6b7254752e3" />
 
 **首页用量热力图卡片（挂载于输入框上方，跟随 Prism 配色）**
 
-<img width="988" height="821" alt="Codex Prism 首页本机用量热力图" src="https://github.com/user-attachments/assets/f8b765c8-ef08-44a3-8619-f868da24b814" />
+<img width="988" height="821" alt="Codex Prism 首页本机用量热力图" src="https://github.com/user-attachments/assets/6e84f980-a541-4be2-a20a-4170ccf19bbd" />
 
 ---
 
