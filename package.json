@@ -7,11 +7,11 @@
   "author": "XiGuaOhh (Ported from RMvdesi/obsidian-prism)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/XiGuaOhh/codex-prism.git"
+    "url": "git+https://github.com/965757028/codex-prism.git"
   },
-  "homepage": "https://github.com/XiGuaOhh/codex-prism#readme",
+  "homepage": "https://github.com/965757028/codex-prism#readme",
   "bugs": {
-    "url": "https://github.com/XiGuaOhh/codex-prism/issues"
+    "url": "https://github.com/965757028/codex-prism/issues"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -33,7 +33,10 @@
     "update:pack": "node src/tools/publisher.mjs pack",
     "update:reset": "node bin/codex-prism.mjs reset-ui",
     "update:key": "node src/tools/publisher.mjs init",
-    "test:gates": "node src/tools/privacy-gate.mjs"
+    "test:gates": "node src/tools/privacy-gate.mjs",
+    "build:exe": "node src/tools/build-desktop-exe.mjs",
+    "build:exe:standalone": "node src/tools/build-desktop-exe.mjs --standalone",
+    "build:exe:lite": "node src/tools/build-desktop-exe.mjs --lite"
   },
   "keywords": [
     "codex",

@@ -12,10 +12,30 @@
 
 </div>
 
-> **Non-Affiliation, Attribution & License Notice**
+> **Non-Affiliation, Derivative Modification, Attribution & License Notice**
 >
-> - **Codex Prism is an independent, unofficial open-source port** of [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) by [**RMvdesi**](https://github.com/RMvdesi) adapted for **OpenAI Codex Desktop** (Windows MSIX). It is **not affiliated with, endorsed by, or sponsored by OpenAI LLC or RMvdesi**.
-> - Licensed under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. Full upstream attributions and derivative modification notices are preserved in [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE), and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
+> - **This repository is an independent community fork / modification** of [**XiGuaOhh/codex-prism**](https://github.com/XiGuaOhh/codex-prism) (`v0.2.2`, modified `2026-12-15`) adding local token telemetry, an interactive 3D test-tube context popover, and a Home-view weekly usage heatmap. It is **not affiliated with, endorsed by, or an official release of XiGuaOhh, RMvdesi, or OpenAI LLC**.
+> - **Codex Prism is an independent, unofficial open-source port** of [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) by [**RMvdesi**](https://github.com/RMvdesi) adapted for **OpenAI Codex Desktop** (Windows MSIX).
+> - Licensed as a whole under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. Full upstream attributions and derivative modification notices are preserved in [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE), and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
+> - **Upstream Assets Note**: The bundled sponsor QR codes and **Live UI updates** still point to upstream `XiGuaOhh/codex-prism`. Avoid applying upstream Live UI updates if you want to keep these local fork features active.
+
+---
+
+## Fork Additions (2026-12-15)
+
+All telemetry is computed locally from Codex session logs without altering official binaries or adding third-party dependencies, and can be toggled individually under **Alt + Shift + P → Motion → Task feedback**:
+
+- **Composer Token Telemetry Pill & 3D Test-Tube Popover**:
+  - Displays live `tok/s`, last-turn cache hit rate, and context ring percentage in the composer footer.
+  - Clicking opens a **3D glass test-tube popover** (toggleable to a minimal ring gauge) with animated liquid level and scale ticks, active model/effort, **System / Messages / Tools** segmented context bar, **Speed / First block / Cache (last & session avg)** cards, cumulative session usage bars (optimized for API / relay keys without subscription quotas), customizable warning thresholds (`Off / 75% / 80% / 85% / 90%`), and one-click stats copy.
+- **Home Usage Heatmap Card**:
+  - Mounted above the Home composer (automatically hidden inside conversation threads), showing a Claude-Code-style weekly heatmap synchronized with the active Prism palette and accent color, with neutral zero-usage tiles and interactive hover tooltips.
+  - Includes **Overview / Models** tabs, project filter, **All / 30d / 7d** range switches, compact mode toggle, and cached local aggregation combining `%USERPROFILE%\.codex\sessions\**\*.jsonl` with read-only `%USERPROFILE%\.codex\state_*.sqlite` history.
+- **Windows Single-File Desktop Installer & Manager**:
+  - Download prebuilt binaries from [Fork Releases](https://github.com/965757028/codex-prism/releases), or run `npm.cmd run build:exe` (uses built-in Windows `.NET Framework csc.exe`, zero external packaging deps) to build two single-file GUI installers in `dist/`:
+    - `CodexPrism-v0.2.2-Setup-Standalone.exe` (bundles portable `node.exe`; no Node.js preinstall required)
+    - `CodexPrism-v0.2.2-Setup-Lite.exe` (lightweight build without `node.exe`; uses system Node.js >= 22)
+  - Provides custom install directory selection, one-click install/update, launch `Codex (Prism)`, status diagnostics, stop daemon, uninstall (with optional purge), and an installed lightweight Start Menu manager.
 
 ---
 
@@ -134,7 +154,7 @@ Installation and normal use require no third-party `npm` dependencies. If you ha
 
 ```powershell
 # Only run the next two lines when installing from the remote repository
-git clone https://github.com/XiGuaOhh/codex-prism.git
+git clone https://github.com/965757028/codex-prism.git
 cd codex-prism
 
 # 1. Install shortcuts, register silent logon daemon, and attach to Codex

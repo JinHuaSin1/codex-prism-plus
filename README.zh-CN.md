@@ -12,10 +12,31 @@
 
 </div>
 
-> **非官方声明、上游署名与开源协议说明**
+> **非官方声明、衍生修改说明、上游署名与开源协议**
 >
+> - **本仓库是基于 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism)（v0.2.2）的个人二次开发版本**（修改日期：`2026-12-15`），并在保留上游全部功能的基础上新增了本机 Token 实时统计、实体试管弹窗与首页用量热力图。本仓库**非 XiGuaOhh、RMvdesi 或 OpenAI LLC 的官方发布版本**。
 > - **Codex Prism 是独立开源的非官方衍生移植项目**，移植了 [**RMvdesi**](https://github.com/RMvdesi) 的 [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) 的像素伙伴、棱镜边光、波纹与光标等模块，并针对 **OpenAI Codex Desktop**（Windows MSIX）重做了面板、壁纸和窗口适配。本项目**与 OpenAI LLC 及 RMvdesi 均无任何官方隶属或背书关系**。
 > - 本项目整体遵循 **GNU General Public License v3.0（`GPL-3.0-only`）** 开源，所有上游版权声明、衍生修改说明与第三方开源致谢均完整保留于 [`LICENSE`](./LICENSE)、[`NOTICE`](./NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。
+> - **关于上游功能提示**：面板内的「赞助」二维码与「界面热更新」仍指向原上游项目 `XiGuaOhh/codex-prism`。使用本修改版时请勿点击「界面热更新」安装上游包，以免覆盖本地新增功能。
+
+---
+
+## 本分支新增功能（2026-12-15）
+
+所有新增统计均完全读取本机 Codex 数据（零修改官方程序、零第三方依赖、不上传对话正文），可在 **Alt + Shift + P → 动效 → 任务反馈** 中独立开关：
+
+- **输入框底栏 Token 统计条 & 实体试管弹窗**：
+  - 底栏实时展示 `速率 (tok/s) · 缓存命中率 · 上下文占比圆环`，自动适配窗口宽度。
+  - 点击展开 **3D 玻璃实体试管弹窗**（右上角可一键切换「实体试管 / 简约环形」）：包含液位与气泡动效、动态容量刻度、当前模型与推理档位、**系统 / 消息 / 工具**三段占比条、**速率 / 首字 / 缓存（单轮与会话均值）**、**会话累计消耗**（累计缓存与未命中/输出统计，适配中转站 API Key 场景）、可调上下文预警阈值（`关闭 / 75% / 80% / 85% / 90%`）以及一键复制统计摘要。
+- **首页用量热力图卡片**：
+  - 仅挂载于 Codex 首页输入框上方（进入对话自动隐藏），按列一周、按格一天展示本机 Token 用量热力图，无用量日期为中性色，颜色深浅跟随 Prism 主题强调色与壁纸智能取色，悬停显示日期、当天 Token 数、会话数与缓存率。
+  - 顶部支持 **概览 / 模型** 页签切换、**项目筛选**、**全部 / 30 天 / 7 天**时间筛选与紧凑/完整模式切换，概览展示会话数、活跃天数、Token 总量、缓存命中率、单日峰值与最常用模型。
+  - 优先合并本地 `%USERPROFILE%\.codex\sessions\**\*.jsonl` 与只读查询 `%USERPROFILE%\.codex\state_*.sqlite` 历史会话，并在 `%USERPROFILE%\.codex-prism\heatmap-cache.json` 持久化增量缓存。
+- **Windows 单文件桌面安装包 / 管理器**：
+  - 预编译安装包可在 [本分支 Releases](https://github.com/965757028/codex-prism/releases) 下载，或在仓库目录运行 `npm.cmd run build:exe`（仅使用 Windows 自带 `.NET Framework csc.exe`，零第三方打包依赖），即可在 `dist/` 生成两个单文件图形安装器：
+    - `CodexPrism-v0.2.2-Setup-Standalone.exe`（内置便携 `node.exe`，免装 Node.js 双击即用）
+    - `CodexPrism-v0.2.2-Setup-Lite.exe`（轻量版，不含 `node.exe`，复用系统 Node.js >= 22）
+  - 支持自选安装目录、一键安装/更新、一键启动 `Codex (Prism)`、状态诊断、停止后台与保留/清理壁纸卸载，并在开始菜单提供轻量「Codex Prism 管理」面板。
 
 ---
 
@@ -133,7 +154,7 @@
 
 ```powershell
 # 仅从远程仓库安装时执行以下两行
-git clone https://github.com/XiGuaOhh/codex-prism.git
+git clone https://github.com/965757028/codex-prism.git
 cd codex-prism
 
 # 1. 一键安装快捷方式、注册登录自启守护并立即挂载到当前 Codex

@@ -1,5 +1,5 @@
 /* Renderer coordinator · Codex Prism · GPL-3.0-only · 2026-12-14 */
-let config = initial, disposed = false, dock, effects, mascot, caret, paper, colors, styleEl;
+let config = initial, disposed = false, dock, effects, tokenStats, homeHeatmap, mascot, caret, paper, colors, styleEl;
 let thumbs = Object.create(null);
 const lifetime = new AbortController();
 const reducedQuery = win.matchMedia('(prefers-reduced-motion: reduce)');
@@ -144,6 +144,8 @@ function applyAll(refreshDock = true) {
   colors.apply(paper.media);
   caret.apply();
   effects.apply();
+  tokenStats?.refreshConfig();
+  homeHeatmap?.refreshConfig();
   if (refreshDock) dock.apply();
 }
 
@@ -151,7 +153,7 @@ function dispose() {
   if (disposed) return;
   disposed = true;
   lifetime.abort();
-  for (const object of [dock, effects, mascot, caret, colors, paper]) {
+  for (const object of [dock, effects, tokenStats, homeHeatmap, mascot, caret, colors, paper]) {
     try { object?.destroy(); } catch (error) { console.warn('Prism cleanup', error.name); }
   }
   styleEl?.remove();
@@ -161,7 +163,7 @@ function dispose() {
   }
   for (const name of de?.getAttributeNames() || []) if (name.startsWith('data-codex-prism-')) de.removeAttribute(name);
   for (const name of [...(de?.style || [])]) if (name.startsWith('--codex-prism-')) de.style.removeProperty(name);
-  for (const key of ['Version', 'Instance', 'StateRevision', 'Dispose', 'ApplyHostState', 'IncomingMedia', 'MediaError', 'UpdateState']) {
+  for (const key of ['Version', 'Instance', 'StateRevision', 'Dispose', 'ApplyHostState', 'IncomingMedia', 'MediaError', 'UpdateState', 'TokenStats', 'Heatmap']) {
     delete win['__codexPrism' + key];
   }
 }
@@ -178,6 +180,8 @@ function boot() {
     colors = mountWallpaperColors();
     caret = mountSmoothCaret();
     mascot = mountMascotCompanion();
+    tokenStats = mountTokenStats();
+    homeHeatmap = mountHomeHeatmap();
     effects = mountConversation();
     dock = mountPrismDock();
     const hostChanges = new MutationObserver(() => excluded() ? dispose() : applyAll());
@@ -214,6 +218,8 @@ function boot() {
     };
     win.__codexPrismMediaError = reason => dock.mediaError(reason);
     win.__codexPrismUpdateState = dock.updateState;
+    win.__codexPrismTokenStats = snap => tokenStats?.receive(snap);
+    win.__codexPrismHeatmap = snap => homeHeatmap?.receive(snap);
     applyAll();
     win.__codexPrismInstance = instance;
     win.__codexPrismVersion = VERSION;

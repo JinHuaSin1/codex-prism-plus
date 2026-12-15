@@ -310,6 +310,8 @@ function motionView(ui) {
     card(heading(text('任务反馈','Task feedback'),icon('motion',16)),
       option('taskFlow',text('任务流光','Task glow'),text('任务开始和完成时，流光沿输入框边缘掠过。','Trace the input edge at start and completion.')),
       option('taskIsland',text('灵动岛','Task island'),text('显示进度、计时和可确认的文件数与测试结果。','Show activity, elapsed time and reported file and test data.')),
+      option('tokenStats',text('Token 统计与实体试管','Token stats & test tube'),text('在输入框底栏显示速率、缓存和上下文占比，点击展开实体试管面板。','Show speed, cache and context usage in the composer bar with a test-tube popover.')),
+      option('homeHeatmap',text('首页用量热力图','Home usage heatmap'),text('在首页展示按周排列的本机 Token 热力图、活跃天数与模型统计。','Show weekly local token heatmap, active days and model breakdown on the Home view.')),
       option('petWorkbench',text('桌宠工作台','Pet workbench'),text('让伙伴使用终端、戴护目镜或举起提示牌。','Give your companion a terminal, goggles or a sign.')),
       !config.mascot.enabled && note(text('在「伙伴」中打开桌宠即可看到工作台。','Enable a companion in Pets to see its desk.')),
       previews,note(text('只在本机预览，不会执行命令或发送消息。','Local previews never run commands or send messages.'))),

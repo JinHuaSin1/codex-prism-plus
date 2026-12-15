@@ -302,6 +302,11 @@ function mountPrismDock() {
   syncPosition();
   return {
     apply, updateState, toast, schedulePosition, offline:()=>mediaError('offline'),mediaError,
+    openTab(id) {
+      if (views[id] && !config.hiddenTabs.includes(id)) activeTab = id;
+      setOpen(true);
+      render(true);
+    },
     synced(media) {
       if (media && ui.busy) {
         clearTimeout(busyTimer);ui.busy=false;

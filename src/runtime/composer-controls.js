@@ -3,7 +3,7 @@
  * visible composer and the tooltip that its context gauge actually describes. */
 const menuTrigger='[aria-haspopup="menu"],[aria-haspopup="listbox"],[data-selected-reasoning-effort],[data-composer-navigation-target="reasoning"]';
 const menuSurface='[data-radix-popper-content-wrapper],[role="menu"],[role="listbox"],[role="tooltip"],[data-model-picker-view]';
-const menuTarget=menuTrigger+','+menuSurface+',[data-model-picker-view-toggle],[data-cp-context]';
+const menuTarget=menuTrigger+','+menuSurface+',[data-model-picker-view-toggle],[data-cp-context],.cp-token-pill,.cp-token-popover,.cp-home-heatmap,.cp-hm-tooltip';
 function mountComposerControls(onPicker) {
   let expanded=false;
   let box, meter, tip, strip, frame=0, railDirty=false;
@@ -15,7 +15,7 @@ function mountComposerControls(onPicker) {
   const resize=new ResizeObserver(()=>{railDirty=true;schedule();});
   const changes=new MutationObserver(events=>{
     for(const ev of events) {
-      if (ev.target.closest?.('.ProseMirror,.cp-rig-mascot-actor')) continue;
+      if (ev.target.closest?.('.ProseMirror,.cp-rig-mascot-actor,.cp-token-pill')) continue;
       const nodes=[...ev.addedNodes,...ev.removedNodes];
       const affects=selector=>ev.target.closest?.(selector) ||
         nodes.some(n=>n.nodeType===1 && (n.matches(selector)||n.querySelector(selector)));

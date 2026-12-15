@@ -12,9 +12,9 @@ const scripts = [
   'optics/spring.js', 'optics/ripple-core.js', 'optics/rim.js', 'optics/caret.js',
   'optics/bond.js', 'optics/winter.js', 'optics/rig.js',
   'optics/color.js', 'optics/glass.js', 'scenes.js', 'spectrum-loop.js', 'reading-frame.js', 'wallpaper-engine.js', 'smooth-caret.js', 'mascot-companion.js',
-  'scheduling.js', 'task-signals.js', 'task-feedback.js', 'composer-controls.js', 'conversation.js', 'native-theme.js', 'dock-views.js', 'prism-dock.js', 'runtime-entry.js',
+  'scheduling.js', 'task-signals.js', 'task-feedback.js', 'composer-controls.js', 'token-stats.js', 'home-heatmap.js', 'conversation.js', 'native-theme.js', 'dock-views.js', 'prism-dock.js', 'runtime-entry.js',
 ];
-const styles = ['theme-styles.css','composer-controls.css','task-feedback.css'];
+const styles = ['theme-styles.css','composer-controls.css','task-feedback.css','token-stats.css','home-heatmap.css'];
 const dock = ['optics/dock-tokens.css', 'optics/dock-layout.css', 'dock.css'];
 export const UI_PARTS = Object.freeze([...scripts,...styles,...dock]);
 export const BASE_VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json',import.meta.url),'utf8')).version;

@@ -19,6 +19,9 @@ export const SCENES = Object.freeze(['aurora', 'ember', 'moon', 'mist', 'dune', 
 export const HABITATS = Object.freeze(['auto', 'lamp', 'lantern', 'candle', 'campfire', 'crystal', 'starjar', 'cactus', 'hourglass', 'coffee', 'books', 'vinyl']);
 export const MAX_LIBRARY = 16;
 export const MASCOT_SIZES = Object.freeze(['sm', 'md']);
+export const TOKEN_STYLES = Object.freeze(['tube', 'ring']);
+export const TOKEN_WARN_LEVELS = Object.freeze([0, 75, 80, 85, 90]);
+export const HEATMAP_RANGES = Object.freeze(['all', '30d', '7d']);
 
 export const ALLOWED_IMAGE_MIMES = Object.freeze([
   'image/png',
@@ -72,6 +75,12 @@ export function createDefaultConfig() {
     taskFlow: true,
     taskIsland: true,
     petWorkbench: true,
+    tokenStats: true,
+    tokenStyle: 'tube',
+    tokenWarnAt: 80,
+    homeHeatmap: true,
+    heatmapRange: 'all',
+    heatmapCompact: false,
     reduceCodexMotion: false,
     cornerStyle: 'balanced',
     bubbleStyle: 'prism',
@@ -210,6 +219,12 @@ export function normalizeConfig(raw) {
     taskFlow: src.taskFlow !== false,
     taskIsland: src.taskIsland !== false,
     petWorkbench: src.petWorkbench !== false,
+    tokenStats: src.tokenStats !== false,
+    tokenStyle: pickEnum(src.tokenStyle, TOKEN_STYLES, def.tokenStyle),
+    tokenWarnAt: TOKEN_WARN_LEVELS.includes(Number(src.tokenWarnAt)) ? Number(src.tokenWarnAt) : def.tokenWarnAt,
+    homeHeatmap: src.homeHeatmap !== false,
+    heatmapRange: pickEnum(src.heatmapRange, HEATMAP_RANGES, def.heatmapRange),
+    heatmapCompact: src.heatmapCompact === true,
     reduceCodexMotion: src.reduceCodexMotion === true,
     smoothCaret: typeof src.smoothCaret === 'boolean' ? src.smoothCaret : def.smoothCaret,
     cornerStyle: pickEnum(src.cornerStyle, CORNER_STYLES, def.cornerStyle),

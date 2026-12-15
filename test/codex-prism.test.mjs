@@ -11,6 +11,8 @@ import { isEligibleCodexTarget } from '../src/cdp/target-filter.mjs';
 import { createDefaultConfig, normalizeConfig } from '../src/config/schema.mjs';
 import { clearWallpaper, readConfig, saveWallpaperBuffer, updateConfigPatch } from '../src/config/store.mjs';
 import { compileRuntimeBundle } from '../src/runtime/bundle-compiler.mjs';
+import { createTokenTelemetryReader } from '../src/daemon/token-telemetry.mjs';
+import { createUsageHeatmapReader } from '../src/daemon/usage-heatmap.mjs';
 import { runPrivacyAndLicenseGate } from '../src/tools/privacy-gate.mjs';
 
 test('schema normalization clamps ranges and rejects unsafe filenames', () => {
@@ -128,6 +130,103 @@ test('only pinned public codes and wallpaper assets pass the media check', t => 
   assert.ok(errors.every(msg => !msg.includes('wechat.png')));
   assert.ok(errors.some(msg => msg.includes('modified support image: src/runtime/support/alipay.jpg')));
   assert.ok(errors.some(msg => msg.includes('media artifact inside repository: src/runtime/support/extra.png')));
+});
+
+test('token telemetry reader parses rollout usage incrementally and computes context, cache and speed', t => {
+  const tmpCodex = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-telemetry-'));
+  t.after(() => fs.rmSync(tmpCodex, { recursive: true, force: true }));
+  const dayDir = path.join(tmpCodex, 'sessions', '2026', '12', '15');
+  fs.mkdirSync(dayDir, { recursive: true });
+  const tid = '01a27935-a193-7fe0-995a-088ceab9e0d5';
+  const rollout = path.join(dayDir, `rollout-2026-12-15T18-00-00-${tid}.jsonl`);
+  const lines = [
+    { timestamp: '2026-12-15T10:00:00.000Z', type: 'session_meta', payload: { id: tid } },
+    { timestamp: '2026-12-15T10:00:00.010Z', type: 'turn_context', payload: { model: 'gpt-6.3-astra', effort: 'ultra' } },
+    { timestamp: '2026-12-15T10:00:00.020Z', type: 'event_msg', payload: { type: 'task_started' } },
+    { timestamp: '2026-12-15T10:00:00.050Z', type: 'response_item', payload: { type: 'message', role: 'user', content: 'hello world' } },
+    { timestamp: '2026-12-15T10:00:02.050Z', type: 'response_item', payload: { type: 'reasoning', summary: 'thinking' } },
+    { timestamp: '2026-12-15T10:00:04.050Z', type: 'response_item', payload: { type: 'custom_tool_call', name: 'read', input: 'file' } },
+    {
+      timestamp: '2026-12-15T10:00:04.550Z',
+      type: 'token_usage_record',
+      payload: {
+        thread_id: tid,
+        model: 'gpt-6.3-astra',
+        usage: { input_tokens: 50000, cached_input_tokens: 45000, output_tokens: 300, reasoning_output_tokens: 50, total_tokens: 50300 },
+        thread_token_usage: { input_tokens: 100000, cached_input_tokens: 80000, output_tokens: 600, reasoning_output_tokens: 100, total_tokens: 100600 },
+      },
+    },
+    {
+      timestamp: '2026-12-15T10:00:04.600Z',
+      type: 'event_msg',
+      payload: { type: 'token_count', info: { model_context_window: 200000 } },
+    },
+  ];
+  fs.writeFileSync(rollout, lines.map(x => JSON.stringify(x)).join('\n') + '\n');
+
+  const reader = createTokenTelemetryReader({ codexDir: tmpCodex });
+  const snap = reader.read({ threadId: tid });
+  assert.equal(snap.hasSession, true);
+  assert.equal(snap.model, 'gpt-6.3-astra');
+  assert.equal(snap.usedPercent, 25.2);
+  assert.equal(snap.cacheLastPct, 90);
+  assert.equal(snap.cacheAvgPct, 80);
+  assert.equal(snap.ttftSec, 2);
+  assert.equal(snap.speedTokPerSec, 100);
+  assert.equal(snap.breakdown.system + snap.breakdown.messages + snap.breakdown.tools, 50300);
+
+  const norm = normalizeConfig({ tokenStats: false, tokenStyle: 'ring', tokenWarnAt: 85 });
+  assert.equal(norm.tokenStats, false);
+  assert.equal(norm.tokenStyle, 'ring');
+  assert.equal(norm.tokenWarnAt, 85);
+});
+
+test('usage heatmap reader aggregates daily tokens, cache and models across sessions', async t => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-heatmap-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  const day1 = path.join(tmpDir, 'sessions', '2026', '12', '14');
+  const day2 = path.join(tmpDir, 'sessions', '2026', '12', '15');
+  fs.mkdirSync(day1, { recursive: true });
+  fs.mkdirSync(day2, { recursive: true });
+  const tid1 = '01a27935-a193-7fe0-995a-088ceab9e001';
+  const tid2 = '01a27935-a193-7fe0-995a-088ceab9e002';
+  fs.writeFileSync(
+    path.join(day1, `rollout-2026-12-14T10-00-00-${tid1}.jsonl`),
+    [
+      { timestamp: '2026-12-14T02:00:00.000Z', type: 'session_meta', payload: { id: tid1, cwd: 'D:/work/alpha' } },
+      { timestamp: '2026-12-14T02:00:01.000Z', type: 'turn_context', payload: { model: 'gpt-6.3-astra' } },
+      { timestamp: '2026-12-14T02:00:02.000Z', type: 'response_item', payload: { type: 'message', role: 'user', content: 'hi' } },
+      {
+        timestamp: '2026-12-14T02:00:05.000Z',
+        type: 'token_usage_record',
+        payload: { thread_id: tid1, model: 'gpt-6.3-astra', usage: { input_tokens: 10000, cached_input_tokens: 8000, output_tokens: 500, total_tokens: 10500 } },
+      },
+    ].map(x => JSON.stringify(x)).join('\n') + '\n'
+  );
+  fs.writeFileSync(
+    path.join(day2, `rollout-2026-12-15T10-00-00-${tid2}.jsonl`),
+    [
+      { timestamp: '2026-12-15T02:00:00.000Z', type: 'session_meta', payload: { id: tid2, cwd: 'D:/work/beta' } },
+      {
+        timestamp: '2026-12-15T02:00:05.000Z',
+        type: 'token_usage_record',
+        payload: { thread_id: tid2, model: 'gpt-6.1-sol', usage: { input_tokens: 20000, cached_input_tokens: 18000, output_tokens: 1000, total_tokens: 21000 } },
+      },
+    ].map(x => JSON.stringify(x)).join('\n') + '\n'
+  );
+
+  const reader = createUsageHeatmapReader({ codexDir: tmpDir, cacheFile: path.join(tmpDir, 'cache.json') });
+  const snap = await reader.refresh({ force: true });
+  assert.equal(snap.rows.length, 2);
+  assert.equal(snap.rows.reduce((s, r) => s + r[3], 0), 31500);
+  assert.equal(snap.rows.reduce((s, r) => s + r[7], 0), 2);
+  assert.equal(snap.models.includes('gpt-6.3-astra'), true);
+  assert.equal(snap.models.includes('gpt-6.1-sol'), true);
+
+  const norm = normalizeConfig({ homeHeatmap: false, heatmapRange: '7d', heatmapCompact: true });
+  assert.equal(norm.homeHeatmap, false);
+  assert.equal(norm.heatmapRange, '7d');
+  assert.equal(norm.heatmapCompact, true);
 });
 
 test('privacy and GPL-3.0 compliance gate passes cleanly', () => {

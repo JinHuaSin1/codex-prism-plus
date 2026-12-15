@@ -31,6 +31,8 @@ import {
 } from '../config/store.mjs';
 import { discoverActiveCodexEndpoint, probeCodexPackage } from '../platform/codex-env.mjs';
 import { activeMediaKey, selectWallpaperFile, transferWallpaper } from './wallpaper-media.mjs';
+import { createTokenTelemetryReader } from './token-telemetry.mjs';
+import { createUsageHeatmapReader } from './usage-heatmap.mjs';
 import { compileRuntimeBundle, UPDATE_ACCESS, UI_INSTANCE } from '../runtime/bundle-compiler.mjs';
 import { createUpdater } from '../updates/service.mjs';
 
@@ -117,6 +119,38 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
   let lastBareCheckAt = 0;
   let bareCodexRunning = false;
   let configRev = '';
+  const telemetry = createTokenTelemetryReader({ homeDir });
+  const heatmap = createUsageHeatmapReader({ homeDir });
+
+  function pushTelemetry(entry, force = false) {
+    if (!entry || entry.session.closed || stopping) return Promise.resolve();
+    let snap;
+    try {
+      snap = telemetry.read(entry.telemetryCtx || {});
+    } catch {
+      return Promise.resolve();
+    }
+    if (!force && entry.pushedTelemetryKey === snap._key) return Promise.resolve();
+    entry.pushedTelemetryKey = snap._key;
+    return entry.session.evaluate(`window.__codexPrismTokenStats?.(${JSON.stringify(snap)})`, { timeoutMs: 3000 }).catch(() => {
+      entry.pushedTelemetryKey = '';
+    });
+  }
+
+  async function pushHeatmap(entry, force = false) {
+    if (!entry || entry.session.closed || stopping) return;
+    let snap;
+    try {
+      snap = await heatmap.refresh({ force });
+    } catch {
+      return;
+    }
+    if (!force && entry.pushedHeatmapKey === snap._key) return;
+    entry.pushedHeatmapKey = snap._key;
+    await entry.session.evaluate(`window.__codexPrismHeatmap?.(${JSON.stringify(snap)})`, { timeoutMs: 5000 }).catch(() => {
+      entry.pushedHeatmapKey = '';
+    });
+  }
 
   function computeConfigRev(cfg) {
     return crypto.createHash('sha256').update(JSON.stringify(cfg)).digest('hex').slice(0, 12);
@@ -193,6 +227,24 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
       pushStateToSession(entry, cfg, true).catch((err) => {
         appendLog(`Initial sync warning: ${err?.message || err}`, homeDir);
       });
+      pushTelemetry(entry, true);
+      return;
+    }
+    if (type === 'telemetryContext') {
+      entry.telemetryCtx = {
+        threadId: typeof msg.threadId === 'string' ? msg.threadId.slice(0, 64) : '',
+        title: typeof msg.title === 'string' ? msg.title.slice(0, 140) : '',
+        isHome: msg.isHome === true,
+      };
+      pushTelemetry(entry, true);
+      return;
+    }
+    if (type === 'telemetryRefresh') {
+      pushTelemetry(entry, true);
+      return;
+    }
+    if (type === 'heatmapRequest') {
+      pushHeatmap(entry, true).catch(() => {});
       return;
     }
     if (type === 'patchConfig') {
@@ -288,7 +340,11 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
       await pushStateToSession(entry,cfg,true);
       if(stopping || entry.session.closed)throw Error('Interrupted');
       entry.bundleVersion=bundle.version;
+      entry.pushedTelemetryKey='';
+      entry.pushedHeatmapKey='';
       await showUpdate(entry,updater.state());
+      await pushTelemetry(entry,true);
+      if (cfg.enabled && cfg.homeHeatmap && entry.telemetryCtx?.isHome) await pushHeatmap(entry, true);
     } finally { entry.attaching=false; }
   }
 
@@ -397,7 +453,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
           try {
             if(!entry || entry.session.closed){
               const session=new CdpSession(page.webSocketDebuggerUrl,endpoint.port);
-              entry={session,attaching:false,ready:false,pushedRevision:'',pushedMediaKey:'',bundleVersion:''};
+              entry={session,attaching:false,ready:false,pushedRevision:'',pushedMediaKey:'',bundleVersion:'',telemetryCtx:{},pushedTelemetryKey:'',pushedHeatmapKey:''};
               await session.connect();
               session.onBinding(payload=>handleBindingPayload(entry,payload));
               sessions.set(page.id,entry);
@@ -413,6 +469,8 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
             } else if(nextCfgRev!==configRev || entry.pushedRevision!==nextCfgRev || entry.pushedMediaKey!==currentMediaKey(cfg)){
               await pushStateToSession(entry,cfg);
             }
+            if (cfg.enabled && cfg.tokenStats) await pushTelemetry(entry, false);
+            if (cfg.enabled && cfg.homeHeatmap && entry.telemetryCtx?.isHome) await pushHeatmap(entry, false);
             entry.ready=true;
             ready.push(entry);
           } catch(err){

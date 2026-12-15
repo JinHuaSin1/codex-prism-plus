@@ -42,7 +42,7 @@ function mountConversation() {
   const controls = mountComposerControls(open => { pickerOpen = open; hold(180); });
   const tasks = mountTaskSignals(scheduleScan);
   const liveBlock = '[data-live-response-surface] :is(p,li,pre,h1,h2,h3), [data-response-update-host]';
-  const watchFor = composerSel + ', ' + titlebarSel + ', [data-user-message-bubble], [data-app-shell-main-surface], [data-live-response-surface], ' + taskMarkers;
+  const watchFor = composerSel + ', ' + titlebarSel + ', [data-user-message-bubble], [data-app-shell-main-surface], [data-live-response-surface], [data-response-update-thread], ' + taskMarkers;
   const active = new Set();
   const resize = new ResizeObserver(scheduleScan);
   const observed = new Set();
@@ -227,7 +227,7 @@ function mountConversation() {
       rim?.onPointerMove(ev);
       glass.move(ev);
     }
-    if (!pane.contains(ev.target) || ev.target.closest('button,input,textarea,[role="button"],[contenteditable="true"],a')) return;
+    if (!pane.contains(ev.target) || ev.target.closest('button,input,textarea,select,[role="button"],[contenteditable="true"],a,.cp-home-heatmap')) return;
     if (press && home) mascot.notify('ripple', { x: ev.clientX - composer.getBoundingClientRect().left });
     if (!glyphs) return;
     const now = performance.now();
@@ -268,6 +268,8 @@ function mountConversation() {
     focused = !!composer?.contains(doc.activeElement);
     feedback.apply(composer,pane,task);
     controls.apply(composer);
+    tokenStats?.apply(composer,pane);
+    homeHeatmap?.apply(composer,pane,home);
     glass.apply(composer);
     syncRim();
     syncSky();
@@ -309,7 +311,7 @@ function mountConversation() {
       if (composer && (!composer.isConnected || (composer.contains(change.target) &&
           [...change.removedNodes].some(node=>node.nodeType===1 && (node.matches(stopControl) || node.querySelector(stopControl)))))) scheduleScan();
       for (const el of change.addedNodes) {
-        if (el.nodeType !== 1 || el.matches('canvas,.cp-smooth-caret,.cp-atmosphere,#codex-prism-mascot-host') || el.closest('#codex-prism-mascot-host')) continue;
+        if (el.nodeType !== 1 || el.matches('canvas,.cp-smooth-caret,.cp-atmosphere,#codex-prism-mascot-host,.cp-token-pill,.cp-token-popover,.cp-home-heatmap,.cp-hm-tooltip') || el.closest('#codex-prism-mascot-host,.cp-token-pill,.cp-token-popover,.cp-home-heatmap,.cp-hm-tooltip')) continue;
         if (el.matches(watchFor) || el.querySelector(watchFor)) {
           if (el.matches(titlebarSel) || el.querySelector(titlebarSel)) dock?.schedulePosition();
           if(config.longChat && (el.hasAttribute('data-turn-transcript') || el.querySelector('[data-turn-transcript]')))historyWindow.dirty();
@@ -379,6 +381,8 @@ function mountConversation() {
     for(const anim of active)anim.cancel();
     if(sleeping && !disposed)feedback.suspend();else feedback.clear();
     controls.destroy();tasks.destroy();glass.destroy();
+    tokenStats?.apply(null);
+    homeHeatmap?.apply(null,null,false);
     historyWindow.clear();releaseRim();releaseSky();
     composer=pane=null;streaming=pickerOpen=pendingScan=false;finishAt=0;
   }
