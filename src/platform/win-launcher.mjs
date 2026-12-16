@@ -159,13 +159,19 @@ export function uninstallEntrypoints({ purge = false } = {}, homeDir = os.homedi
   const shortcutPath = getStartMenuShortcutPath();
   const removed = [];
 
+  let taskRemoved = false;
   try {
     execFileSync('schtasks.exe', ['/Delete', '/TN', TASK_NAME, '/F'], {
       stdio: 'ignore',
       windowsHide: true,
     });
-    removed.push(`ScheduledTask:${TASK_NAME}`);
+    taskRemoved = true;
   } catch {}
+  try {
+    const out = runPowerShellInline(`$t = Get-ScheduledTask -TaskName '${TASK_NAME}' -ErrorAction SilentlyContinue; if ($t) { Unregister-ScheduledTask -TaskName '${TASK_NAME}' -Confirm:$false -ErrorAction Stop; '1' } else { '0' }`);
+    if (String(out || '').trim() === '1') taskRemoved = true;
+  } catch {}
+  if (taskRemoved) removed.push(`ScheduledTask:${TASK_NAME}`);
 
   try {
     runPowerShellInline(`if (Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name '${TASK_NAME}' -ErrorAction SilentlyContinue) { Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name '${TASK_NAME}' -ErrorAction Stop }`);
@@ -189,6 +195,7 @@ export function uninstallEntrypoints({ purge = false } = {}, homeDir = os.homedi
     paths.stopFlagFile,
     paths.logFile,
     path.join(paths.root,'ui-update.json'),
+    path.join(paths.root,'heatmap-cache.json'),
   ];
   for (const f of runtimeFiles) {
     if (fs.existsSync(f)) {

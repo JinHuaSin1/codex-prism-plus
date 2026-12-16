@@ -13,7 +13,7 @@ v0.2.1 的完整包增加了可选配置字段。签名界面在 v0.2.0 上通�
 1. 在专用 Windows 发布账号下检查 `npm run update:key` 的公钥指纹。该命令读取当前用户的 CNG 密钥。首次初始化在没有现有公钥的维护者工作区进行，创建不可导出的 P-256 密钥，只将公钥写到 `src/updates/publisher.pub`。其他用户无需执行。更换密钥需重新分发完整安装包并公布新指纹。
 2. 确认 `package.json` 使用本次正式版本号，例如 `0.2.2`。运行 `npm test`、`npm run test:gates` 和 `npm run test:renderer`，核对签名范围、GPL 声明和两种语言的说明。
 3. 运行 `npm run update:pack`。工具会读取清单中的源文件、检查隐私门禁、通过本机密钥签名并再次验签和解析，在 `dist/v0.2.2/codex-prism-ui.json` 输出本地附件。默认拒绝覆盖同名文件。工具不会上传、推送或创建 Release。
-4. 经维护者批准后，在 [GitHub Releases](https://github.com/965757028/codex-prism-plus/releases) 创建版本标签匹配的正式版本，例如 `v0.2.3`，将该文件原名附加到同一版本并提供对应源码。禁止用相同版本号替换已发出的包。仅推送分支不会触发用户更新。
+4. 经维护者批准后，在 [GitHub Releases](https://github.com/JinHuaSin1/codex-prism-plus/releases) 创建版本标签匹配的正式版本，例如 `v0.2.3`，将该文件原名附加到同一版本并提供对应源码。禁止用相同版本号替换已发出的包。仅推送分支不会触发用户更新。
 
 ## 验收与恢复
 

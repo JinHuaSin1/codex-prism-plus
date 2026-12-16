@@ -162,7 +162,8 @@ namespace CodexPrismDesktop
         private readonly bool _hasPayload;
         private readonly bool _hasBundledNode;
         private readonly string _appVersion;
-        private bool _busy;
+        private volatile bool _busy;
+        private string _pendingSelfDeleteDir;
 
         private Label _lblSubtitle;
         private Label _lblCodexVal;
@@ -205,6 +206,24 @@ namespace CodexPrismDesktop
 
             BuildLayout();
             Shown += delegate { ApplyDarkTitleBar(); RefreshStatusAsync(); };
+            FormClosed += OnMainFormClosed;
+        }
+
+        private void OnMainFormClosed(object sender, FormClosedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(_pendingSelfDeleteDir)) return;
+            try
+            {
+                string selfExe = Path.GetFullPath(Application.ExecutablePath);
+                string dir = Path.GetFullPath(_pendingSelfDeleteDir);
+                string args = "/c ping 127.0.0.1 -n 2 >nul & del /f /q \"" + selfExe + "\" >nul 2>&1 & rd \"" + dir + "\" >nul 2>&1";
+                ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", args);
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+                Process.Start(psi);
+            }
+            catch { }
         }
 
         private void ApplyDarkTitleBar()
@@ -517,19 +536,37 @@ namespace CodexPrismDesktop
 
         private void SetBusy(bool busy, int progress = 0)
         {
-            if (InvokeRequired)
-            {
-                BeginInvoke(new Action<bool, int>(SetBusy), busy, progress);
-                return;
-            }
             _busy = busy;
-            _btnPrimary.Enabled = !busy;
-            _btnLaunch.Enabled = !busy;
-            _btnRefresh.Enabled = !busy;
-            _btnStop.Enabled = !busy;
-            _btnUninstall.Enabled = !busy;
-            _btnBrowse.Enabled = !busy && _hasPayload;
-            _progress.Value = Math.Max(0, Math.Min(100, progress));
+            Action apply = delegate
+            {
+                _btnPrimary.Enabled = !busy;
+                _btnLaunch.Enabled = !busy;
+                _btnRefresh.Enabled = !busy;
+                _btnStop.Enabled = !busy;
+                _btnUninstall.Enabled = !busy;
+                _btnBrowse.Enabled = !busy && _hasPayload;
+                _progress.Value = Math.Max(0, Math.Min(100, progress));
+            };
+            if (InvokeRequired) BeginInvoke(apply);
+            else apply();
+        }
+
+        private void FinishAction(int progress, bool refreshStatus, bool logDetails = false)
+        {
+            _busy = false;
+            Action finish = delegate
+            {
+                _btnPrimary.Enabled = true;
+                _btnLaunch.Enabled = true;
+                _btnRefresh.Enabled = true;
+                _btnStop.Enabled = true;
+                _btnUninstall.Enabled = true;
+                _btnBrowse.Enabled = _hasPayload;
+                _progress.Value = Math.Max(0, Math.Min(100, progress));
+                if (refreshStatus) RefreshStatusAsync(logDetails);
+            };
+            if (InvokeRequired) BeginInvoke(finish);
+            else finish();
         }
 
         private void OnBrowseClick(object sender, EventArgs e)
@@ -719,7 +756,7 @@ namespace CodexPrismDesktop
                 }
                 else
                 {
-                    // Lightweight PowerShell check for Codex MSIX before Prism is extracted
+                    // Lightweight native checks when Prism is not yet installed in the selected folder
                     ProcessResult pkgCheck = RunPowerShell("(Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction SilentlyContinue | Select-Object -First 1).Version", 8000);
                     string ver = pkgCheck.StdOut.Trim();
                     if (!string.IsNullOrEmpty(ver))
@@ -727,9 +764,21 @@ namespace CodexPrismDesktop
                         codexText = "已安装 v" + ver;
                         codexColor = AccentGreen;
                     }
+                    int livePid = ReadLiveDaemonPid();
+                    if (livePid > 0)
+                    {
+                        daemonText = "运行中 (PID " + livePid + ")";
+                        daemonColor = Color.FromArgb(125, 200, 255);
+                    }
+                    ProcessResult taskCheck = RunPowerShell("$t = Get-ScheduledTask -TaskName '" + TASK_NAME + "' -ErrorAction SilentlyContinue; $r = Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name '" + TASK_NAME + "' -ErrorAction SilentlyContinue; if ($t -or $r) { '1' } else { '0' }", 6000);
+                    if (taskCheck.StdOut.Trim() == "1")
+                    {
+                        taskText = "已启用 (" + TASK_NAME + ")";
+                        taskColor = AccentGreen;
+                    }
                     if (logDetails)
                     {
-                        AppendLog("当前目录尚未安装 Prism，可点击「一键安装 / 更新 Prism」。");
+                        AppendLog("当前目录尚未安装 Prism（Codex=" + codexText + " | 后台=" + daemonText + " | 自启=" + taskText + "）。");
                     }
                 }
 
@@ -864,14 +913,13 @@ namespace CodexPrismDesktop
                         AppendLog("已创建桌面快捷方式: " + DESKTOP_SHORTCUT);
                     }
 
-                    SetBusy(false, 100);
                     AppendLog("安装/更新完成！如果 Codex 当前正在运行，请先从托盘彻底退出再点「启动 Codex (Prism)」。");
-                    RefreshStatusAsync(true);
+                    FinishAction(100, true, true);
                 }
                 catch (Exception ex)
                 {
                     AppendLog("安装失败: " + ex.Message);
-                    SetBusy(false, 0);
+                    FinishAction(0, false);
                     BeginInvoke(new Action(delegate
                     {
                         MessageBox.Show(this, "安装失败:\n" + ex.Message, "Codex Prism", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -957,8 +1005,7 @@ namespace CodexPrismDesktop
                 }
                 finally
                 {
-                    SetBusy(false, 100);
-                    RefreshStatusAsync();
+                    FinishAction(100, true);
                 }
             });
         }
@@ -979,12 +1026,18 @@ namespace CodexPrismDesktop
                     if (!string.IsNullOrEmpty(nodeExe) && File.Exists(cliPath))
                     {
                         AppendLog("正在停止 Prism 守护进程...");
-                        RunProcess(nodeExe, "\"" + cliPath + "\" stop", dir, 15000);
+                        ProcessResult stopRes = RunProcess(nodeExe, "\"" + cliPath + "\" stop", dir, 15000);
+                        if (stopRes.ExitCode != 0)
+                        {
+                            AppendLog("CLI 停止返回异常，尝试本机安全终止...");
+                            StopDaemonFallback();
+                        }
                         AppendLog("守护进程已停止，Codex 窗口样式已恢复。");
                     }
                     else
                     {
-                        AppendLog("未找到已安装的 Prism CLI。");
+                        StopDaemonFallback();
+                        AppendLog("已完成后台守护进程停止检查。");
                     }
                 }
                 catch (Exception ex)
@@ -993,8 +1046,7 @@ namespace CodexPrismDesktop
                 }
                 finally
                 {
-                    SetBusy(false, 0);
-                    RefreshStatusAsync();
+                    FinishAction(0, true);
                 }
             });
         }
@@ -1003,48 +1055,290 @@ namespace CodexPrismDesktop
         {
             if (_busy) return;
             bool purge = _chkPurge.Checked;
+            string dir = _txtPath.Text.Trim();
+            bool isGitRepo = !string.IsNullOrEmpty(dir) && Directory.Exists(Path.Combine(dir, ".git"));
             string msg = purge
-                ? "确认彻底卸载 Codex Prism 并删除所有本地配置与已导入壁纸？"
-                : "确认卸载 Codex Prism 的守护进程、自启任务与快捷方式？（保留壁纸与配置）";
+                ? "确认彻底卸载 Codex Prism 并删除所有本地配置、壁纸" + (isGitRepo ? "？（检测到 .git 开发仓库，将保留源码目录）" : "与已安装程序文件？")
+                : "确认卸载 Codex Prism 的守护进程、自启任务、快捷方式" + (isGitRepo ? "？（保留壁纸配置与 .git 源码目录）" : "与已安装程序文件？（保留个人壁纸与配置）");
             if (MessageBox.Show(this, msg, "卸载确认", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             {
                 return;
             }
-            string dir = _txtPath.Text.Trim();
-            SetBusy(true, 35);
+            SetBusy(true, 20);
             Task.Run(delegate
             {
+                List<string> summary = new List<string>();
+                bool needSelfDelete = false;
                 try
                 {
+                    string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex-prism");
+                    // Also discover real active install dir from LaunchCodexPrism.ps1 in case user selected another path
+                    string activeInstallDir = DetectRegisteredInstallDir();
+                    string effectiveDir = !string.IsNullOrEmpty(dir) ? dir : activeInstallDir;
+
+                    // 1. Try official CLI uninstall first (handles live CDP dispose in open Codex windows)
                     string dummyLbl;
                     bool dummyOk;
-                    string nodeExe = ResolveInstalledNode(dir, out dummyLbl, out dummyOk);
-                    string cliPath = Path.Combine(dir, "bin", "codex-prism.mjs");
-                    if (!string.IsNullOrEmpty(nodeExe) && File.Exists(cliPath))
+                    string cliDir = File.Exists(Path.Combine(effectiveDir ?? "", "bin", "codex-prism.mjs"))
+                        ? effectiveDir
+                        : activeInstallDir;
+                    string nodeExe = !string.IsNullOrEmpty(cliDir) ? ResolveInstalledNode(cliDir, out dummyLbl, out dummyOk) : null;
+                    string cliPath = !string.IsNullOrEmpty(cliDir) ? Path.Combine(cliDir, "bin", "codex-prism.mjs") : null;
+                    if (!string.IsNullOrEmpty(nodeExe) && !string.IsNullOrEmpty(cliPath) && File.Exists(cliPath))
                     {
-                        AppendLog("正在卸载 Prism 入口与后台守护进程...");
-                        RunProcess(nodeExe, "\"" + cliPath + "\" uninstall" + (purge ? " --purge" : ""), dir, 20000);
+                        AppendLog("正在通过 Prism CLI 卸载后台与界面注入...");
+                        ProcessResult uninst = RunProcess(nodeExe, "\"" + cliPath + "\" uninstall" + (purge ? " --purge" : ""), cliDir, 20000);
+                        if (uninst.ExitCode == 0)
+                        {
+                            summary.Add("已执行 Prism CLI 卸载");
+                        }
+                        else
+                        {
+                            AppendLog("CLI 卸载返回码 " + uninst.ExitCode + "，继续执行本机兜底清理...");
+                        }
                     }
+                    SetBusy(true, 45);
+
+                    // 2. Native fallback: guarantee daemon is stopped so runtime/node.exe is unlocked
+                    if (StopDaemonFallback())
+                    {
+                        summary.Add("已停止后台守护进程");
+                    }
+
+                    // 3. Native fallback: remove Scheduled Task + HKCU Run
+                    RunProcess("schtasks.exe", "/Delete /TN " + TASK_NAME + " /F", null, 8000);
+                    RunPowerShell(
+                        "$t = Get-ScheduledTask -TaskName '" + TASK_NAME + "' -ErrorAction SilentlyContinue; " +
+                        "if ($t) { Unregister-ScheduledTask -TaskName '" + TASK_NAME + "' -Confirm:$false -ErrorAction SilentlyContinue }; " +
+                        "if (Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name '" + TASK_NAME + "' -ErrorAction SilentlyContinue) { " +
+                        "Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name '" + TASK_NAME + "' -ErrorAction SilentlyContinue }",
+                        10000
+                    );
+                    summary.Add("已移除开机自启任务");
+                    SetBusy(true, 65);
+
+                    // 4. Remove all Start Menu & Desktop shortcuts
                     string startPrograms = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Windows", "Start Menu", "Programs");
-                    SafeDeleteFile(Path.Combine(startPrograms, START_MENU_MGR));
-                    SafeDeleteFile(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), DESKTOP_SHORTCUT));
-                    AppendLog("卸载完成。");
+                    if (SafeDeleteFile(Path.Combine(startPrograms, DESKTOP_SHORTCUT))) summary.Add("已删除开始菜单 Codex (Prism)");
+                    if (SafeDeleteFile(Path.Combine(startPrograms, START_MENU_MGR))) summary.Add("已删除开始菜单管理入口");
+                    if (SafeDeleteFile(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), DESKTOP_SHORTCUT))) summary.Add("已删除桌面快捷方式");
+
+                    // 5. Clean ~/.codex-prism runtime files (or full purge)
+                    if (Directory.Exists(dataDir))
+                    {
+                        if (purge)
+                        {
+                            SafeDeleteDir(dataDir);
+                            summary.Add("已彻底清理 .codex-prism 配置与壁纸");
+                        }
+                        else
+                        {
+                            string[] runtimeFiles = new[]
+                            {
+                                "LaunchCodexPrism.ps1", "LaunchCodexPrism.vbs", "StartDaemonSilent.vbs",
+                                "LaunchOfficialCodex.cmd", "state.json", "daemon.pid", "stop.flag",
+                                "daemon.log", "ui-update.json", "heatmap-cache.json"
+                            };
+                            for (int i = 0; i < runtimeFiles.Length; i++)
+                            {
+                                SafeDeleteFile(Path.Combine(dataDir, runtimeFiles[i]));
+                            }
+                            summary.Add("已清理运行时脚本（保留壁纸与配置）");
+                        }
+                    }
+                    SetBusy(true, 82);
+
+                    // 6. Clean installed program directory (only managed Prism payload files; never delete a .git repo)
+                    List<string> dirsToClean = new List<string>();
+                    if (!string.IsNullOrEmpty(effectiveDir) && Directory.Exists(effectiveDir)) dirsToClean.Add(Path.GetFullPath(effectiveDir));
+                    if (!string.IsNullOrEmpty(activeInstallDir) && Directory.Exists(activeInstallDir))
+                    {
+                        string fullActive = Path.GetFullPath(activeInstallDir);
+                        if (!dirsToClean.Exists(delegate (string x) { return string.Equals(x, fullActive, StringComparison.OrdinalIgnoreCase); }))
+                        {
+                            dirsToClean.Add(fullActive);
+                        }
+                    }
+                    for (int d = 0; d < dirsToClean.Count; d++)
+                    {
+                        string cleanTarget = dirsToClean[d];
+                        bool selfDeferred;
+                        if (CleanInstalledDirectory(cleanTarget, out selfDeferred))
+                        {
+                            summary.Add("已清理安装目录: " + cleanTarget);
+                            if (selfDeferred)
+                            {
+                                needSelfDelete = true;
+                                _pendingSelfDeleteDir = cleanTarget;
+                            }
+                        }
+                    }
+
+                    AppendLog("卸载完成: " + string.Join("；", summary.ToArray()));
+                    FinishAction(100, true, true);
+
+                    BeginInvoke(new Action(delegate
+                    {
+                        string doneMsg = needSelfDelete
+                            ? "Codex Prism 已卸载完成。\n\n点击「确定」将关闭当前管理窗口并自动清理剩余的管理程序文件。"
+                            : "Codex Prism 已卸载完成。\n\n" + string.Join("\n", summary.ToArray());
+                        MessageBox.Show(this, doneMsg, "卸载完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        if (needSelfDelete) Close();
+                    }));
                 }
                 catch (Exception ex)
                 {
                     AppendLog("卸载出错: " + ex.Message);
-                }
-                finally
-                {
-                    SetBusy(false, 0);
-                    RefreshStatusAsync();
+                    FinishAction(0, true);
+                    BeginInvoke(new Action(delegate
+                    {
+                        MessageBox.Show(this, "卸载过程出错:\n" + ex.Message, "Codex Prism", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }));
                 }
             });
         }
 
-        private static void SafeDeleteFile(string path)
+        private static string DetectRegisteredInstallDir()
         {
-            try { if (File.Exists(path)) File.Delete(path); } catch { }
+            try
+            {
+                string ps1 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex-prism", "LaunchCodexPrism.ps1");
+                if (!File.Exists(ps1)) return null;
+                string txt = File.ReadAllText(ps1, Encoding.UTF8);
+                Match m = Regex.Match(txt, @"\$cliPath\s*=\s*'([^']+)'");
+                if (!m.Success) return null;
+                string binDir = Path.GetDirectoryName(m.Groups[1].Value);
+                return binDir != null ? Path.GetDirectoryName(binDir) : null;
+            }
+            catch { return null; }
+        }
+
+        private static int ReadLiveDaemonPid()
+        {
+            try
+            {
+                string pidFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex-prism", "daemon.pid");
+                if (!File.Exists(pidFile)) return 0;
+                int pid;
+                if (!int.TryParse(File.ReadAllText(pidFile, Encoding.UTF8).Trim(), out pid) || pid <= 0) return 0;
+                using (Process p = Process.GetProcessById(pid))
+                {
+                    if (!p.HasExited) return pid;
+                }
+            }
+            catch { }
+            return 0;
+        }
+
+        private static bool StopDaemonFallback()
+        {
+            string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex-prism");
+            int pid = ReadLiveDaemonPid();
+            if (pid <= 0) return false;
+            try
+            {
+                if (Directory.Exists(dataDir))
+                {
+                    File.WriteAllText(Path.Combine(dataDir, "stop.flag"), DateTime.UtcNow.Ticks.ToString());
+                }
+            }
+            catch { }
+            for (int i = 0; i < 25; i++)
+            {
+                if (ReadLiveDaemonPid() <= 0) return true;
+                Thread.Sleep(200);
+            }
+            // Verify the process is actually our Codex Prism node daemon before killing
+            try
+            {
+                RunPowerShell(
+                    "$p = Get-CimInstance Win32_Process -Filter \"ProcessId=" + pid + "\" -ErrorAction SilentlyContinue; " +
+                    "if ($p -and $p.CommandLine -like '*codex-prism.mjs*') { Stop-Process -Id " + pid + " -Force -ErrorAction SilentlyContinue }",
+                    6000
+                );
+                Thread.Sleep(400);
+            }
+            catch { }
+            return ReadLiveDaemonPid() <= 0;
+        }
+
+        private bool CleanInstalledDirectory(string dir, out bool selfDeferred)
+        {
+            selfDeferred = false;
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return false;
+            if (Directory.Exists(Path.Combine(dir, ".git")))
+            {
+                AppendLog("检测到开发仓库 (.git)，保留源码目录: " + dir);
+                return false;
+            }
+            // Only clean directories that look like an installed Codex Prism payload
+            if (!File.Exists(Path.Combine(dir, "bin", "codex-prism.mjs")) &&
+                !File.Exists(Path.Combine(dir, "CodexPrism.exe")))
+            {
+                return false;
+            }
+            string[] managedDirs = new[] { "bin", "src", "assets", "runtime" };
+            for (int i = 0; i < managedDirs.Length; i++)
+            {
+                SafeDeleteDir(Path.Combine(dir, managedDirs[i]));
+            }
+            string[] managedFiles = new[]
+            {
+                "package.json", "config.example.json", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
+                "README.md", "README.zh-CN.md", "CHANGELOG.md", "UPDATES.md", "native-themes.html"
+            };
+            for (int i = 0; i < managedFiles.Length; i++)
+            {
+                SafeDeleteFile(Path.Combine(dir, managedFiles[i]));
+            }
+            string mgrExe = Path.Combine(dir, "CodexPrism.exe");
+            if (File.Exists(mgrExe))
+            {
+                string selfExe = Path.GetFullPath(Application.ExecutablePath);
+                if (string.Equals(Path.GetFullPath(mgrExe), selfExe, StringComparison.OrdinalIgnoreCase))
+                {
+                    selfDeferred = true;
+                }
+                else
+                {
+                    SafeDeleteFile(mgrExe);
+                }
+            }
+            if (!selfDeferred)
+            {
+                try
+                {
+                    if (Directory.GetFileSystemEntries(dir).Length == 0)
+                    {
+                        Directory.Delete(dir, false);
+                    }
+                }
+                catch { }
+            }
+            return true;
+        }
+
+        private static bool SafeDeleteFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                    return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static void SafeDeleteDir(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+            catch { }
         }
 
         private static void CreateShortcut(string lnkPath, string targetPath, string args, string workDir, string desc, string iconLoc)
