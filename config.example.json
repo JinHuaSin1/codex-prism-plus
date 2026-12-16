@@ -31,6 +31,8 @@
   "sidebarGlowMode": "follow",
   "sidebarGlowColor": "#64bef2",
   "sidebarGlowColor2": "#e9b65f",
+  "composerGlowSpeed": 50,
+  "composerGlowSize": 2,
   "deepSleep": true,
   "highRefresh": true,
   "taskFlow": true,

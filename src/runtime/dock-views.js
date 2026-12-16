@@ -71,15 +71,17 @@ function segments(label,pairs,current,pick,cls='') {
   }
   return bar;
 }
-function slider(title,key,max,group='',unit='%') {
-  const value = group ? config[group][key] : config[key];
+function slider(title,key,max,group='',unit='%',min=0,fallback=min) {
+  const raw = group ? config[group][key] : config[key];
+  const value = Number.isFinite(Number(raw)) ? Number(raw) : fallback;
   const control = el('input','slider');
   const output = el('output','metric');
-  Object.assign(control,{type:'range', min:'0',max:String(max),value});
+  Object.assign(control,{type:'range', min:String(min),max:String(max),value:String(value)});
   control.setAttribute('aria-label',title);
   control.dataset.focus=key;
   const update = () => {
-    control.style.setProperty('--amount', (+control.value / max * 100)+'%');
+    const span = Math.max(1, max - min);
+    control.style.setProperty('--amount', ((+control.value - min) / span * 100)+'%');
     output.textContent = control.value + unit;
   };
   update();
@@ -171,7 +173,7 @@ function appearanceView(ui) {
   const nativeLabel=text('原生配色','Native colors');
   const dotLabel=text('Dot 背景适配','Dot background');
   const titleLabel=text('沉浸式标题栏','Immersive title bar');
-  const sidebarGlowLabel=text('侧栏流光与运行光环','Sidebar glow & orb');
+  const sidebarGlowLabel=text('流光边框与运行光环','Luminous glow & orb');
   const glowOn=config.sidebarStatusGlow!==false;
   const glowMode=['follow','prism','custom'].includes(config.sidebarGlowMode)?config.sidebarGlowMode:'follow';
   const glowC1=/^#[0-9a-f]{6}$/i.test(config.sidebarGlowColor||'')?config.sidebarGlowColor.toLowerCase():'#64bef2';
@@ -239,7 +241,9 @@ function appearanceView(ui) {
         colorField(text('主色','Primary'),'sidebarGlowColor',glowC1),
         colorField(text('辅色','Accent'),'sidebarGlowColor2',glowC2)),
       line(text('快捷配色','Presets'),presetBar)),
-    note(text('选中会话显示竖向流光条，运行中转圈替换为发光光谱环。','Highlight active rows with a vertical glow bar and replace running spinners with a glowing ring.')));
+    glowOn && slider(text('流光转速','Glow speed'),'composerGlowSpeed',100,'','%',0,50),
+    glowOn && slider(text('边框大小','Border size'),'composerGlowSize',6,'','px',1,2),
+    note(text('联动侧栏选中流光条、输入框流光边框，以及侧栏与底栏运行按钮的发光光环。','Style active sidebar rows, the composer frame, and running orb controls with matching glow colors.')));
   const bubble=text('气泡材质','Message style'), corner=text('圆角','Corners'), glow=text('环境光','Ambient light');
   return [
     el('section','themes',heading(text('配色方案','Palette'),el('label','mini-switch',follow,toggle(follow,auto,on=>patchConfig({themeMode:on?'auto':mode()})))),themes),

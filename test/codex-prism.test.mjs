@@ -230,24 +230,36 @@ test('sidebarStatusGlow normalizes color config safely and compiles vertical bar
   assert.equal(def.sidebarGlowMode, 'follow');
   assert.equal(def.sidebarGlowColor, '#64bef2');
   assert.equal(def.sidebarGlowColor2, '#e9b65f');
+  assert.equal(def.composerGlowSpeed, 50);
+  assert.equal(def.composerGlowSize, 2);
   const norm = normalizeConfig({
     sidebarStatusGlow: false,
     sidebarGlowMode: 'custom',
     sidebarGlowColor: '#0Af',
     sidebarGlowColor2: 'javascript:alert(1)',
+    composerGlowSpeed: 180,
+    composerGlowSize: 0,
   });
   assert.equal(norm.sidebarStatusGlow, false);
   assert.equal(norm.sidebarGlowMode, 'custom');
   assert.equal(norm.sidebarGlowColor, '#00aaff');
   assert.equal(norm.sidebarGlowColor2, '#e9b65f');
+  assert.equal(norm.composerGlowSpeed, 100);
+  assert.equal(norm.composerGlowSize, 1);
+  assert.equal(normalizeConfig({ sidebarStatusGlow: 'invalid', sidebarGlowMode: 'bad', composerGlowSize: 99 }).composerGlowSize, 6);
   assert.equal(normalizeConfig({ sidebarStatusGlow: 'invalid', sidebarGlowMode: 'bad' }).sidebarGlowMode, 'follow');
   const { script } = compileRuntimeBundle(createDefaultConfig());
   assert.equal(script.includes('data-codex-prism-sidebar-glow=\\"1\\"'), true);
   assert.equal(script.includes('data-codex-prism-sidebar-glow-mode=\\"custom\\"'), true);
   assert.equal(script.includes('--codex-prism-sidebar-glow-c1'), true);
+  assert.equal(script.includes('--codex-prism-rim-speed'), true);
+  assert.equal(script.includes('--codex-prism-rim-size'), true);
   assert.equal(script.includes('[data-loading-indicator]'), true);
   assert.equal(script.includes('cp-prism-orb-spin'), true);
+  assert.equal(script.includes('cp-glow-orbit'), true);
   assert.equal(script.includes('sidebarGlowColor'), true);
+  assert.equal(script.includes('composerGlowSpeed'), true);
+  assert.equal(script.includes('composerGlowSize'), true);
 });
 
 test('privacy and GPL-3.0 compliance gate passes cleanly', () => {

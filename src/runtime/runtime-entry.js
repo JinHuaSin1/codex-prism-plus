@@ -126,6 +126,9 @@ function applyAll(refreshDock = true) {
   const on = config.enabled;
   const glowOn = config.sidebarStatusGlow !== false;
   const glowMode = ['follow', 'prism', 'custom'].includes(config.sidebarGlowMode) ? config.sidebarGlowMode : 'follow';
+  const glowSpeed = Number.isFinite(Number(config.composerGlowSpeed)) ? Math.min(100, Math.max(0, Math.round(Number(config.composerGlowSpeed)))) : 50;
+  const glowSize = Number.isFinite(Number(config.composerGlowSize)) ? Math.min(6, Math.max(1, Math.round(Number(config.composerGlowSize)))) : 2;
+  const rimSec = glowSpeed <= 0 ? 0 : +(14.4 * Math.pow(0.0625, glowSpeed / 100)).toFixed(2);
   const hexColor = (val, fallback) => typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val.trim()) ? val.trim().toLowerCase() : fallback;
   const attrs = {
     enabled: +on, palette: config.darkPalette, 'light-preset': config.lightPreset,
@@ -136,6 +139,7 @@ function applyAll(refreshDock = true) {
     'title-style':config.immersiveTitle?config.titleStyle:null,
     'sidebar-glow':glowOn?'1':null,
     'sidebar-glow-mode':glowOn?glowMode:null,
+    'composer-rim-still':glowOn && glowSpeed<=0?'1':null,
     corners: config.cornerStyle, bubble: config.bubbleStyle, glow: +(config.ambientGlow && config.intensity > 0),
     ligatures: +config.codeLigatures, 'ui-font': +(config.uiFont !== 'default'),
     'code-font': +(config.codeFont !== 'default'),
@@ -146,6 +150,11 @@ function applyAll(refreshDock = true) {
   styleVar('intensity', config.intensity / 100);
   styleVar('sidebar-glow-c1', hexColor(config.sidebarGlowColor, '#64bef2'));
   styleVar('sidebar-glow-c2', hexColor(config.sidebarGlowColor2, '#e9b65f'));
+  styleVar('rim-speed', (rimSec || 3.6) + 's');
+  styleVar('rim-run-speed', ((rimSec || 3.6) * 0.7).toFixed(2) + 's');
+  styleVar('rim-size', glowSize + 'px');
+  styleVar('rim-blur', (glowSize * 8 + 8) + 'px');
+  styleVar('rim-spread', (glowSize * 12 + 16) + 'px');
   styleVar('spring', moving() ? springLinear(motion() === 'ultra' ? 'default' : 'snappy').easing : 'ease-out');
   paper.apply(config);
   colors.apply(paper.media);
