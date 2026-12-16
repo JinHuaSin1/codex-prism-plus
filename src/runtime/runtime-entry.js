@@ -124,6 +124,9 @@ function patchConfig(patch, save = true) {
 function applyAll(refreshDock = true) {
   if (disposed) return;
   const on = config.enabled;
+  const glowOn = config.sidebarStatusGlow !== false;
+  const glowMode = ['follow', 'prism', 'custom'].includes(config.sidebarGlowMode) ? config.sidebarGlowMode : 'follow';
+  const hexColor = (val, fallback) => typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val.trim()) ? val.trim().toLowerCase() : fallback;
   const attrs = {
     enabled: +on, palette: config.darkPalette, 'light-preset': config.lightPreset,
     theme: mode(), skin: palette(), accent: config.accent, motion: motion(),
@@ -131,6 +134,8 @@ function applyAll(refreshDock = true) {
     'reduce-codex-motion': config.reduceCodexMotion ? '1' : null,
     'dot-background':config.dotBackground?'1':null,
     'title-style':config.immersiveTitle?config.titleStyle:null,
+    'sidebar-glow':glowOn?'1':null,
+    'sidebar-glow-mode':glowOn?glowMode:null,
     corners: config.cornerStyle, bubble: config.bubbleStyle, glow: +(config.ambientGlow && config.intensity > 0),
     ligatures: +config.codeLigatures, 'ui-font': +(config.uiFont !== 'default'),
     'code-font': +(config.codeFont !== 'default'),
@@ -139,6 +144,8 @@ function applyAll(refreshDock = true) {
   styleVar('ui-font', config.uiFont);
   styleVar('code-font', config.codeFont);
   styleVar('intensity', config.intensity / 100);
+  styleVar('sidebar-glow-c1', hexColor(config.sidebarGlowColor, '#64bef2'));
+  styleVar('sidebar-glow-c2', hexColor(config.sidebarGlowColor2, '#e9b65f'));
   styleVar('spring', moving() ? springLinear(motion() === 'ultra' ? 'default' : 'snappy').easing : 'ease-out');
   paper.apply(config);
   colors.apply(paper.media);

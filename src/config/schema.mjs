@@ -22,6 +22,7 @@ export const MASCOT_SIZES = Object.freeze(['sm', 'md']);
 export const TOKEN_STYLES = Object.freeze(['tube', 'ring']);
 export const TOKEN_WARN_LEVELS = Object.freeze([0, 75, 80, 85, 90]);
 export const HEATMAP_RANGES = Object.freeze(['all', '30d', '7d']);
+export const SIDEBAR_GLOW_MODES = Object.freeze(['follow', 'prism', 'custom']);
 
 export const ALLOWED_IMAGE_MIMES = Object.freeze([
   'image/png',
@@ -70,6 +71,10 @@ export function createDefaultConfig() {
     dotBackground: true,
     immersiveTitle: true,
     titleStyle: 'veil',
+    sidebarStatusGlow: true,
+    sidebarGlowMode: 'follow',
+    sidebarGlowColor: '#64bef2',
+    sidebarGlowColor2: '#e9b65f',
     deepSleep: true,
     highRefresh: true,
     taskFlow: true,
@@ -155,6 +160,16 @@ function sanitizeFontValue(raw) {
   return cleaned || 'default';
 }
 
+function sanitizeHexColor(raw, fallback) {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    return ('#' + trimmed[1] + trimmed[1] + trimmed[2] + trimmed[2] + trimmed[3] + trimmed[3]).toLowerCase();
+  }
+  return fallback;
+}
+
 export function normalizeConfig(raw) {
   const def = createDefaultConfig();
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -214,6 +229,10 @@ export function normalizeConfig(raw) {
     dotBackground: src.dotBackground !== false,
     immersiveTitle: src.immersiveTitle !== false,
     titleStyle: pickEnum(src.titleStyle,['clear','mist','veil'],def.titleStyle),
+    sidebarStatusGlow: src.sidebarStatusGlow !== false,
+    sidebarGlowMode: pickEnum(src.sidebarGlowMode, SIDEBAR_GLOW_MODES, def.sidebarGlowMode),
+    sidebarGlowColor: sanitizeHexColor(src.sidebarGlowColor, def.sidebarGlowColor),
+    sidebarGlowColor2: sanitizeHexColor(src.sidebarGlowColor2, def.sidebarGlowColor2),
     deepSleep: src.deepSleep !== false,
     highRefresh: src.highRefresh !== false,
     taskFlow: src.taskFlow !== false,

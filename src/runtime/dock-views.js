@@ -171,6 +171,54 @@ function appearanceView(ui) {
   const nativeLabel=text('原生配色','Native colors');
   const dotLabel=text('Dot 背景适配','Dot background');
   const titleLabel=text('沉浸式标题栏','Immersive title bar');
+  const sidebarGlowLabel=text('侧栏流光与运行光环','Sidebar glow & orb');
+  const glowOn=config.sidebarStatusGlow!==false;
+  const glowMode=['follow','prism','custom'].includes(config.sidebarGlowMode)?config.sidebarGlowMode:'follow';
+  const glowC1=/^#[0-9a-f]{6}$/i.test(config.sidebarGlowColor||'')?config.sidebarGlowColor.toLowerCase():'#64bef2';
+  const glowC2=/^#[0-9a-f]{6}$/i.test(config.sidebarGlowColor2||'')?config.sidebarGlowColor2.toLowerCase():'#e9b65f';
+  const colorField=(label,key,val)=>{
+    const picker=el('input','color-native');
+    picker.type='color'; picker.value=val; picker.setAttribute('aria-label',label); picker.dataset.focus=key+'/picker';
+    const well=el('label','color-well',picker);
+    well.title=label;
+    well.style.setProperty('--swatch',val);
+    const hex=el('input','color-hex');
+    hex.type='text'; hex.value=val.toUpperCase(); hex.maxLength=7; hex.spellcheck=false;
+    hex.setAttribute('aria-label',label+' HEX'); hex.dataset.focus=key+'/hex';
+    const apply=(next,save)=>{
+      well.style.setProperty('--swatch',next);
+      picker.value=next;
+      hex.value=next.toUpperCase();
+      patchConfig({sidebarGlowMode:'custom',[key]:next},save);
+    };
+    picker.oninput=()=>apply(picker.value.toLowerCase(),false);
+    picker.onchange=()=>apply(picker.value.toLowerCase(),true);
+    hex.onkeydown=e=>{ if(e.key==='Enter') hex.blur(); };
+    hex.onchange=()=>{
+      const raw=hex.value.trim();
+      const norm=/^#[0-9a-f]{6}$/i.test(raw)?raw.toLowerCase()
+        :/^[0-9a-f]{6}$/i.test(raw)?'#'+raw.toLowerCase()
+        :/^#[0-9a-f]{3}$/i.test(raw)?('#'+raw[1]+raw[1]+raw[2]+raw[2]+raw[3]+raw[3]).toLowerCase():null;
+      if(norm) apply(norm,true);
+      else hex.value=picker.value.toUpperCase();
+    };
+    return el('div','color-field',el('span','color-tag',label),well,hex);
+  };
+  const glowPresets=[
+    ['#64bef2','#e9b65f',text('青金棱镜','Azure Gold')],
+    ['#38e8ff','#f472b6',text('赛博青粉','Cyber Pink')],
+    ['#34d399','#38bdf8',text('翡翠极光','Emerald Sky')],
+    ['#818cf8','#e879f9',text('鸢尾霓虹','Iris Neon')],
+    ['#f97316','#fde047',text('炽焰熔金','Solar Flame')],
+    ['#cbd5e1','#ffffff',text('冰霜月银','Frost Silver')],
+  ];
+  const presetBar=el('div','swatches glow-presets');
+  for(const [c1,c2,label] of glowPresets){
+    const active=glowC1===c1 && glowC2===c2;
+    const b=pressed(button('dot glow-dot',label,()=>patchConfig({sidebarGlowMode:'custom',sidebarGlowColor:c1,sidebarGlowColor2:c2}),active?icon('check',13):el('i')),active);
+    b.title=label; b.style.background=`linear-gradient(135deg,${c2} 14%,${c1} 86%)`;
+    presetBar.append(b);
+  }
   const surfaces=card(
     line(dotLabel,toggle(dotLabel,config.dotBackground,v=>patchConfig({dotBackground:v}))),
     line(titleLabel,toggle(titleLabel,config.immersiveTitle,v=>patchConfig({immersiveTitle:v}))),
@@ -181,7 +229,17 @@ function appearanceView(ui) {
       ? text('开启壁纸后，画面会延伸到菜单栏。','Enable wallpaper to extend it behind the menu.')
       : config.titleStyle==='veil' ? text('菜单常驻，悬停或键盘聚焦时提亮。','Menus brighten on hover and keyboard focus.')
       : config.titleStyle==='mist' ? text('只柔化顶部菜单，轻量模式下保留底色。','Softens the top row. Lightweight mode keeps only the tint.')
-      : text('壁纸直接延伸至窗口顶端。','Extends wallpaper to the window edge.')));
+      : text('壁纸直接延伸至窗口顶端。','Extends wallpaper to the window edge.')),
+    line(sidebarGlowLabel,toggle(sidebarGlowLabel,glowOn,v=>patchConfig({sidebarStatusGlow:v}))),
+    glowOn && segments(text('侧栏流光配色','Sidebar glow colors'),[
+      ['follow',text('跟随配色','Follow')],['prism',text('棱镜流光','Prism')],['custom',text('自定义','Custom')]],
+      glowMode,v=>patchConfig({sidebarGlowMode:v}),'wide bar-styles'),
+    glowOn && glowMode==='custom' && el('div','glow-custom',
+      el('div','glow-pickers',
+        colorField(text('主色','Primary'),'sidebarGlowColor',glowC1),
+        colorField(text('辅色','Accent'),'sidebarGlowColor2',glowC2)),
+      line(text('快捷配色','Presets'),presetBar)),
+    note(text('选中会话显示竖向流光条，运行中转圈替换为发光光谱环。','Highlight active rows with a vertical glow bar and replace running spinners with a glowing ring.')));
   const bubble=text('气泡材质','Message style'), corner=text('圆角','Corners'), glow=text('环境光','Ambient light');
   return [
     el('section','themes',heading(text('配色方案','Palette'),el('label','mini-switch',follow,toggle(follow,auto,on=>patchConfig({themeMode:on?'auto':mode()})))),themes),

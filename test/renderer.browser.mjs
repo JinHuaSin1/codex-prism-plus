@@ -289,7 +289,7 @@ test('sidebar selections keep the same gradient and stripe with either marker, e
   await row.evaluate(n=>n.setAttribute('aria-current','page'));
   const selected=await paint();
   assert.match(selected[1],/linear-gradient/);
-  assert.deepEqual(selected.slice(3),['""','2px','none']);
+  assert.deepEqual(selected.slice(3),['""','3px','none']);
   await row.locator('.thread-title').hover();
   assert.deepEqual(await paint(),selected);
   await row.evaluate(n=>n.dataset.appActionSidebarThreadSelected='true');
@@ -298,6 +298,9 @@ test('sidebar selections keep the same gradient and stripe with either marker, e
   assert.deepEqual(await paint(),selected);
   await page.mouse.move(500,400);
   assert.deepEqual(await paint(),selected);
+  await hostPatch(page,{themeMode:'dark',reduceCodexMotion:true,sidebarStatusGlow:false});
+  assert.deepEqual((await paint()).slice(3),['""','2px','none']);
+  await hostPatch(page,{themeMode:'dark',reduceCodexMotion:true,sidebarStatusGlow:true});
   await row.evaluate(n=>n.dataset.appActionSidebarThreadSelected='false');
   assert.deepEqual((await paint()).slice(0,4),[transparent,'none','none','none']);
 });

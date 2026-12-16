@@ -224,6 +224,32 @@ test('usage heatmap reader aggregates daily tokens, cache and models across sess
   assert.equal(norm.heatmapCompact, true);
 });
 
+test('sidebarStatusGlow normalizes color config safely and compiles vertical bar, orb spinner and dock pickers', () => {
+  const def = createDefaultConfig();
+  assert.equal(def.sidebarStatusGlow, true);
+  assert.equal(def.sidebarGlowMode, 'follow');
+  assert.equal(def.sidebarGlowColor, '#64bef2');
+  assert.equal(def.sidebarGlowColor2, '#e9b65f');
+  const norm = normalizeConfig({
+    sidebarStatusGlow: false,
+    sidebarGlowMode: 'custom',
+    sidebarGlowColor: '#0Af',
+    sidebarGlowColor2: 'javascript:alert(1)',
+  });
+  assert.equal(norm.sidebarStatusGlow, false);
+  assert.equal(norm.sidebarGlowMode, 'custom');
+  assert.equal(norm.sidebarGlowColor, '#00aaff');
+  assert.equal(norm.sidebarGlowColor2, '#e9b65f');
+  assert.equal(normalizeConfig({ sidebarStatusGlow: 'invalid', sidebarGlowMode: 'bad' }).sidebarGlowMode, 'follow');
+  const { script } = compileRuntimeBundle(createDefaultConfig());
+  assert.equal(script.includes('data-codex-prism-sidebar-glow=\\"1\\"'), true);
+  assert.equal(script.includes('data-codex-prism-sidebar-glow-mode=\\"custom\\"'), true);
+  assert.equal(script.includes('--codex-prism-sidebar-glow-c1'), true);
+  assert.equal(script.includes('[data-loading-indicator]'), true);
+  assert.equal(script.includes('cp-prism-orb-spin'), true);
+  assert.equal(script.includes('sidebarGlowColor'), true);
+});
+
 test('privacy and GPL-3.0 compliance gate passes cleanly', () => {
   const res = runPrivacyAndLicenseGate();
   assert.equal(res.ok, true, `Gate errors: ${res.errors.join('; ')}`);
