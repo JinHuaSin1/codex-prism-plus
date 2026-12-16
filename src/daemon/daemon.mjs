@@ -37,6 +37,7 @@ import { compileRuntimeBundle, UPDATE_ACCESS, UI_INSTANCE } from '../runtime/bun
 import { createUpdater } from '../updates/service.mjs';
 
 const POLL_MS = 2500;
+const TELEMETRY_MS = 800;
 const CHUNK_CHARS = 200_000;
 
 // Use one read per poll. Excluded windows can share the main page URL.
@@ -119,6 +120,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
   let lastBareCheckAt = 0;
   let bareCodexRunning = false;
   let configRev = '';
+  let lastCfg = readConfig(homeDir);
   const telemetry = createTokenTelemetryReader({ homeDir });
   const heatmap = createUsageHeatmapReader({ homeDir });
 
@@ -126,7 +128,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
     if (!entry || entry.session.closed || stopping) return Promise.resolve();
     let snap;
     try {
-      snap = telemetry.read(entry.telemetryCtx || {});
+      snap = telemetry.read(entry.telemetryCtx || {}, { forceScan: force });
     } catch {
       return Promise.resolve();
     }
@@ -136,6 +138,20 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
       entry.pushedTelemetryKey = '';
     });
   }
+
+  let telemetryTicking = false;
+  const telemetryTimer = setInterval(() => {
+    if (stopping || telemetryTicking || !sessions.size || !lastCfg?.enabled || !lastCfg?.tokenStats) return;
+    telemetryTicking = true;
+    Promise.all(
+      [...sessions.values()]
+        .filter(e => e.ready && !e.attaching && !e.session.closed)
+        .map(e => pushTelemetry(e, false))
+    ).finally(() => {
+      telemetryTicking = false;
+    });
+  }, TELEMETRY_MS);
+  telemetryTimer.unref?.();
 
   async function pushHeatmap(entry, force = false) {
     if (!entry || entry.session.closed || stopping) return;
@@ -256,6 +272,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
         selectWallpaperFile(wallpaper, patch.wallpaper);
       }
       const nextCfg = updateConfigPatch(patch, homeDir);
+      lastCfg = nextCfg;
       configRev = computeConfigRev(nextCfg);
       const mediaChange = currentMediaKey(nextCfg) !== entry.pushedMediaKey;
       if (!mediaChange && !entry.sync) entry.pushedRevision = configRev;
@@ -357,6 +374,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
   async function cleanupAndExit(reason) {
     if (stopping) return;
     stopping = true;
+    clearInterval(telemetryTimer);
     appendLog(`Daemon stopping (${reason})`, homeDir);
     for (const entry of sessions.values()) {
       try {
@@ -395,6 +413,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
     }
 
     const cfg = readConfig(homeDir);
+    lastCfg = cfg;
     const nextCfgRev = computeConfigRev(cfg);
     try {
       lastBundle = compileRuntimeBundle(cfg,updater.ui);

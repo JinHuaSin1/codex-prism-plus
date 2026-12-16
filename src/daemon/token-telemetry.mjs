@@ -147,6 +147,7 @@ function createFileState() {
     reqStartMs: 0,
     firstOutputMs: 0,
     sawUsageRecordInCycle: false,
+    activeTaskStartedAt: 0,
     speedTokPerSec: null,
     ttftSec: null,
     lastDurationSec: null,
@@ -165,6 +166,8 @@ function applyParsedLine(state, obj) {
   if (type === 'session_meta' && payload) {
     if (typeof payload.id === 'string' && THREAD_ID_RE.test(payload.id)) state.threadId = payload.id;
     if (typeof payload.model === 'string' && payload.model) state.model = payload.model;
+    const winSize = num(payload.context_window ?? payload.contextWindow, 0);
+    if (winSize > 0 && !state.contextWindow) state.contextWindow = winSize;
     return;
   }
 
@@ -247,11 +250,13 @@ function applyParsedLine(state, obj) {
         state.reqStartMs = ts;
         state.firstOutputMs = 0;
         state.sawUsageRecordInCycle = false;
+        state.activeTaskStartedAt = ts;
       }
       return;
     }
     if (pType === 'task_complete' || pType === 'turn_aborted') {
       state.sawUsageRecordInCycle = true;
+      state.activeTaskStartedAt = 0;
       return;
     }
     if (pType === 'token_count') {
@@ -403,6 +408,7 @@ export function buildSnapshot(state, globalRateLimits = null, now = Date.now()) 
       primary,
       secondary,
     },
+    activeTaskStartedAt: state?.activeTaskStartedAt || 0,
     updatedAt: state?.updatedAt || 0,
   };
   snapshot._key = [
@@ -416,6 +422,7 @@ export function buildSnapshot(state, globalRateLimits = null, now = Date.now()) 
     snapshot.cacheAvgPct ?? '',
     snapshot.totalUsage?.totalTokens ?? 0,
     snapshot.calls,
+    snapshot.activeTaskStartedAt,
     snapshot.quota.primary?.usedPercent ?? '',
     snapshot.quota.secondary?.usedPercent ?? '',
     Math.floor((snapshot.quota.primary?.resetsAt || 0) / 60000),
@@ -437,14 +444,22 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
   let globalRateLimits = null;
   let lastQuotaScanAt = 0;
 
-  function extractThreadIdFromName(fileName) {
-    const m = fileName.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i);
-    return m ? m[1].toLowerCase() : '';
+  function extractThreadIdsFromName(fileName) {
+    // Codex Desktop writes both `...-<threadId>.jsonl` and continuation files
+    // named `...-<threadId>_<segmentId>.jsonl`. Index both IDs so the newest
+    // active continuation file is always resolved for `<threadId>`.
+    const m = fileName.match(
+      /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?\.jsonl$/i
+    );
+    if (!m) return [];
+    const ids = [m[1].toLowerCase()];
+    if (m[2]) ids.push(m[2].toLowerCase());
+    return ids;
   }
 
   function scanRecentSessionFiles(force = false) {
     const now = Date.now();
-    if (!force && now - lastDirScanAt < 4000 && recentFiles.length) return recentFiles;
+    if (!force && now - lastDirScanAt < 1500 && recentFiles.length) return recentFiles;
     lastDirScanAt = now;
     const found = [];
 
@@ -466,9 +481,8 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
         } else if (ent.isFile() && ent.name.endsWith('.jsonl')) {
           try {
             const st = fs.statSync(full);
-            const tid = extractThreadIdFromName(ent.name);
-            if (tid) threadPathMap.set(tid, full);
-            found.push({ path: full, threadId: tid, mtimeMs: st.mtimeMs });
+            const tids = extractThreadIdsFromName(ent.name);
+            found.push({ path: full, threadId: tids[0] || '', threadIds: tids, mtimeMs: st.mtimeMs, size: st.size });
           } catch {}
         }
       }
@@ -476,7 +490,13 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
 
     collect(sessionsDir, 0);
     if (found.length < MAX_SCAN_FILES) collect(archivedDir, 0);
-    found.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    found.sort((a, b) => (b.mtimeMs - a.mtimeMs) || (b.size - a.size));
+    threadPathMap.clear();
+    for (const item of found) {
+      for (const tid of item.threadIds) {
+        if (!threadPathMap.has(tid)) threadPathMap.set(tid, item.path);
+      }
+    }
     recentFiles = found;
     return recentFiles;
   }
@@ -510,14 +530,17 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
     return '';
   }
 
-  function resolveFile({ threadId = '', title = '', isHome = false } = {}) {
+  function resolveFile({ threadId = '', title = '', isHome = false } = {}, { forceScan = false } = {}) {
+    scanRecentSessionFiles(forceScan);
     const cleanId = typeof threadId === 'string' && THREAD_ID_RE.test(threadId.trim()) ? threadId.trim().toLowerCase() : '';
     if (cleanId) {
       const cached = threadPathMap.get(cleanId);
       if (cached && fs.existsSync(cached)) return cached;
-      scanRecentSessionFiles(true);
-      const hit = threadPathMap.get(cleanId);
-      if (hit && fs.existsSync(hit)) return hit;
+      if (!forceScan) {
+        scanRecentSessionFiles(true);
+        const hit = threadPathMap.get(cleanId);
+        if (hit && fs.existsSync(hit)) return hit;
+      }
     }
 
     if (!isHome && title) {
@@ -525,15 +548,16 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
       if (matchedId) {
         const cached = threadPathMap.get(matchedId);
         if (cached && fs.existsSync(cached)) return cached;
-        scanRecentSessionFiles(true);
-        const hit = threadPathMap.get(matchedId);
-        if (hit && fs.existsSync(hit)) return hit;
+        if (!forceScan) {
+          scanRecentSessionFiles(true);
+          const hit = threadPathMap.get(matchedId);
+          if (hit && fs.existsSync(hit)) return hit;
+        }
       }
     }
 
     if (!isHome) {
-      const files = scanRecentSessionFiles(false);
-      const newest = files[0];
+      const newest = recentFiles[0];
       if (newest && Date.now() - newest.mtimeMs <= RECENT_FALLBACK_MS) {
         return newest.path;
       }
@@ -605,8 +629,8 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
     }
   }
 
-  function read(ctx = {}) {
-    const filePath = resolveFile(ctx);
+  function read(ctx = {}, opts = {}) {
+    const filePath = resolveFile(ctx, opts);
     const state = filePath ? parseFileIncremental(filePath) : null;
     return buildSnapshot(state, null);
   }

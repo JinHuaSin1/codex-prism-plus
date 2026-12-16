@@ -53,6 +53,11 @@ function mountTokenStats() {
       if (threadId) break;
     }
     const isHome = !box || !box.closest('[data-composer-placement="thread"],[data-thread-find-composer],[data-thread-scroll-footer]');
+    if (!threadId && !isHome) {
+      const selRow = doc.querySelector('[data-sidebar-navigation-root] .sidebar-item:is([data-app-action-sidebar-thread-selected="true"],[aria-current="page"])[data-sidebar-archive-thread-id]');
+      const sid = selRow?.getAttribute('data-sidebar-archive-thread-id') || '';
+      if (/^[0-9a-f-]{8,64}$/i.test(sid)) threadId = sid;
+    }
     const title = (doc.title || '').trim().slice(0, 140);
     return { threadId, title, isHome: Boolean(isHome && !threadId) };
   }
@@ -229,8 +234,8 @@ function mountTokenStats() {
       calls: 0, turns: 0, lastUsage: null, totalUsage: null,
     };
     const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
-    const rem = Math.max(0, Math.min(100, Math.round(100 - pct)));
     const pctInt = Math.round(pct);
+    const rem = Math.max(0, 100 - pctInt);
     const band = statusBand(pct);
     const styleMode = config.tokenStyle === 'ring' ? 'ring' : 'tube';
     const warnAt = config.tokenWarnAt || 0;
@@ -530,5 +535,10 @@ function mountTokenStats() {
     lastRenderKey = '';
   }
 
-  return { apply, receive, refreshConfig, reportContext, destroy };
+  function getActiveTaskStart() {
+    const t = Number(data?.activeTaskStartedAt || 0);
+    return Number.isFinite(t) && t > 0 ? t : 0;
+  }
+
+  return { apply, receive, refreshConfig, reportContext, getActiveTaskStart, destroy };
 }

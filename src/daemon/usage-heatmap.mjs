@@ -14,7 +14,7 @@ import { getPaths, atomicWriteFileSync } from '../config/store.mjs';
 
 const CACHE_VERSION = 1;
 const MIN_REFRESH_MS = 12_000;
-const THREAD_ID_RE = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i;
+const THREAD_ID_RE = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?\.jsonl$/i;
 
 let sqliteModulePromise = null;
 async function loadSqlite() {
@@ -331,7 +331,13 @@ export function createUsageHeatmapReader({ homeDir = os.homedir(), codexDir = ''
       }
       if (summary) {
         const tid = summary.threadId || f.path;
-        jsonlByThread.set(tid, summary);
+        const prev = jsonlByThread.get(tid);
+        if (!prev) {
+          jsonlByThread.set(tid, summary);
+        } else {
+          const sumTok = s => Object.values(s.days || {}).reduce((acc, d) => acc + (d.total || 0), 0);
+          if (sumTok(summary) >= sumTok(prev)) jsonlByThread.set(tid, summary);
+        }
       }
     }
     for (const key of Object.keys(fileSummaries)) {

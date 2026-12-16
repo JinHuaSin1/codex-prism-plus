@@ -78,9 +78,68 @@ function mountTaskFeedback() {
     chip?.remove();chip=bar=meta=glyph=label=clock=null;
     stamp='';placed=false;
   }
+  function parseElapsedText(raw) {
+    if (!raw || raw.length > 32) return -1;
+    const s = raw.trim();
+    if (!s) return -1;
+    // Matches "15分钟 14秒", "1小时 2分钟 3秒", "42秒", "15分 14秒"
+    let m = s.match(/^(?:(\d{1,2})\s*(?:小时|时)\s*)?(?:(\d{1,3})\s*(?:分钟|分)\s*)?(?:(\d{1,2})\s*秒)?$/);
+    if (m && (m[1] != null || m[2] != null || m[3] != null)) {
+      return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
+    }
+    // Matches "15m 14s", "1h 2m 3s", "42s"
+    m = s.match(/^(?:(\d{1,2})\s*h\s*)?(?:(\d{1,3})\s*m\s*)?(?:(\d{1,2})\s*s)?$/i);
+    if (m && (m[1] != null || m[2] != null || m[3] != null)) {
+      return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
+    }
+    // Matches "15:14" or "1:02:03"
+    m = s.match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/);
+    if (m) {
+      return (Number(m[1] || 0) * 3600) + (Number(m[2]) * 60) + Number(m[3]);
+    }
+    return -1;
+  }
+  function readHostElapsedSec() {
+    const scope = box?.closest('[data-thread-scroll-footer]');
+    if (!scope) return -1;
+    const nodes = scope.querySelectorAll('.tabular-nums,[data-elapsed],time');
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      if ((box && box.contains(n)) || inactiveSurface(n)) continue;
+      const secs = parseElapsedText(n.textContent || '');
+      if (secs >= 0) return secs;
+    }
+    return -1;
+  }
+  function syncClockFromLive(force = false) {
+    if (demo) return;
+    let hostSec = readHostElapsedSec();
+    if (hostSec < 0) {
+      const ts = tokenStats?.getActiveTaskStart?.() || 0;
+      if (ts > 0) {
+        const diff = Math.floor((Date.now() - ts) / 1000);
+        if (diff >= 0 && diff < 86400) hostSec = diff;
+      }
+    }
+    if (hostSec < 0) return;
+    const now = performance.now();
+    const localSec = started ? Math.max(0, Math.floor((now - started) / 1000)) : -1;
+    if (force || localSec < 0 || Math.abs(hostSec - localSec) >= 2) {
+      started = liveStarted = now - hostSec * 1000;
+    }
+  }
+  function formatClock(secs) {
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    return h > 0
+      ? h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0')
+      : m + ':' + String(s).padStart(2, '0');
+  }
   function tick(){
+    if(!demo && live.phase==='working') syncClockFromLive(false);
     const secs=Math.max(0,Math.floor((performance.now()-started)/1000));
-    if(clock)clock.textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');
+    if(clock)clock.textContent=formatClock(secs);
   }
   function updateIsland(state) {
     if(!config.taskIsland || !pane || doc.hidden || state.phase==='idle'){
@@ -175,6 +234,7 @@ function mountTaskFeedback() {
     if(began){
       intent=-Infinity;
       liveStarted=parked?.owner.deref()===target && parked.turn?.deref()===state.turn ? parked.time : performance.now();
+      syncClockFromLive(true);
     }
     parked=null;
     live=state;

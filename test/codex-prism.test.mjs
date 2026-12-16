@@ -176,6 +176,51 @@ test('token telemetry reader parses rollout usage incrementally and computes con
   assert.equal(norm.tokenWarnAt, 85);
 });
 
+test('token telemetry switches automatically to newer continuation rollout files and tracks active task start', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-prism-cont-'));
+  const dayDir = path.join(tmpDir, 'sessions', '2026', '12', '16');
+  fs.mkdirSync(dayDir, { recursive: true });
+  const tid = '01a27da7-0665-77a3-bed2-9f2fb8bf9317';
+  const seg = '01a27daa-2931-7863-92d3-d9c9f6470ef7';
+  const initialFile = path.join(dayDir, `rollout-2026-12-16T15-00-28-${tid}.jsonl`);
+  fs.writeFileSync(
+    initialFile,
+    [
+      { timestamp: '2026-12-16T07:00:28.000Z', type: 'session_meta', payload: { id: tid, context_window: 258400 } },
+      { timestamp: '2026-12-16T07:00:29.000Z', type: 'event_msg', payload: { type: 'task_started' } },
+      { timestamp: '2026-12-16T07:00:35.000Z', type: 'token_usage_record', payload: { thread_id: tid, model: 'gpt-6.3-astra', usage: { input_tokens: 19000, cached_input_tokens: 9000, output_tokens: 250, total_tokens: 19250 }, thread_token_usage: { input_tokens: 19000, cached_input_tokens: 9000, output_tokens: 250, total_tokens: 19250 } } },
+      { timestamp: '2026-12-16T07:00:36.000Z', type: 'event_msg', payload: { type: 'task_complete' } },
+    ].map(x => JSON.stringify(x)).join('\n') + '\n'
+  );
+  const oldTime = new Date(Date.now() - 60_000);
+  fs.utimesSync(initialFile, oldTime, oldTime);
+
+  const reader = createTokenTelemetryReader({ codexDir: tmpDir });
+  const firstSnap = reader.read({ threadId: tid }, { forceScan: true });
+  assert.equal(firstSnap.calls, 1);
+  assert.equal(firstSnap.contextTokens, 19250);
+  assert.equal(firstSnap.contextWindow, 258400);
+  assert.equal(firstSnap.activeTaskStartedAt, 0);
+
+  // Codex spawns a continuation rollout file `<tid>_<seg>.jsonl` for the same thread.
+  const contFile = path.join(dayDir, `rollout-2026-12-16T15-03-53-${tid}_${seg}.jsonl`);
+  const startedIso = '2026-12-16T07:05:00.000Z';
+  fs.writeFileSync(
+    contFile,
+    [
+      { timestamp: '2026-12-16T07:03:53.000Z', type: 'session_meta', payload: { id: tid, context_window: 258400 } },
+      { timestamp: startedIso, type: 'event_msg', payload: { type: 'task_started' } },
+      { timestamp: '2026-12-16T07:05:10.000Z', type: 'token_usage_record', payload: { thread_id: tid, model: 'gpt-6.3-astra', usage: { input_tokens: 120000, cached_input_tokens: 114000, output_tokens: 1500, total_tokens: 121500 }, thread_token_usage: { input_tokens: 5500000, cached_input_tokens: 5100000, output_tokens: 38000, total_tokens: 5538000 } } },
+    ].map(x => JSON.stringify(x)).join('\n') + '\n'
+  );
+
+  const nextSnap = reader.read({ threadId: tid }, { forceScan: true });
+  assert.equal(nextSnap.contextTokens, 121500);
+  assert.equal(nextSnap.totalUsage.totalTokens, 5538000);
+  assert.equal(nextSnap.activeTaskStartedAt, Date.parse(startedIso));
+  assert.equal(nextSnap.cacheLastPct, 95);
+});
+
 test('usage heatmap reader aggregates daily tokens, cache and models across sessions', async t => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-heatmap-'));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
