@@ -20,6 +20,11 @@ shortcut icon repair, updater diagnostics and multi-window compatibility.
 The existing token display combines in-window usage notifications with
 local rollout metrics. The fork retains its own update source and key.
 
+On 2026-12-17, Codex Prism Plus v0.2.4 added optional automatic GitHub
+release checks to the service, shared update reminders across windows,
+and a release page link for updates that require a full installer.
+UI package downloads still require user confirmation.
+
 Modifications recorded on 2026-12-15:
   - Added local rollout token telemetry reader (`src/daemon/token-telemetry.mjs`)
     and inline composer pill + 3D glass test-tube detail popover

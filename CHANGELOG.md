@@ -1,9 +1,38 @@
 # 更新日志 · Changelog
 
-## 未发布 · Unreleased
+## Codex Prism Plus v0.2.4 · 自动检查更新与新版本提醒
 
-- **更新提醒**　Prism 后台默认在连接窗口后自动检查 GitHub 正式版，之后每 6 小时检查一次。发现新版本时，标题栏和系统页签显示红点，点击提示可查看更新。自动检查可关闭，下载仍需确认。此功能需要新版后台。
-- **Update reminders**　The service checks stable releases at startup and every 6 hours while connected. A one-time reminder opens the update card, with dots on the title bar and System tab. Checks can be disabled and downloads still require confirmation. This feature requires the updated service.
+**从 v0.2.3 或更早版本升级，请下载下方任一 Windows x64 安装包。** 自动检查由新版 Prism 后台执行，本次需要手动升级一次。安装后，面板收起时也能看到后续新版本的提醒。
+
+### 下载与升级
+
+| 文件 | 适用场景 |
+| --- | --- |
+| `CodexPrism-v0.2.4-Setup-Standalone.exe` | **推荐**。内置 Node.js，无需单独安装运行环境。 |
+| `CodexPrism-v0.2.4-Setup-Lite.exe` | 已安装 Node.js 22 或更高版本。功能与独立版相同。 |
+| `SHA256SUMS.txt` | 两个安装包的 SHA-256 校验值。 |
+
+运行安装包，选择原安装目录，点击 **一键安装 / 更新 Prism**。如果 Codex 正在运行，保存当前工作后从托盘退出，再用 **Codex (Prism)** 打开。按 **Alt + Shift + P → 系统 → 界面热更新**，可查看版本号和「自动检查更新」开关。
+
+### 本次更新
+
+- **自动检查**　默认开启。后台首次连接启用了 Prism 的窗口时查询 GitHub 最新正式版，之后每 6 小时检查一次。主窗口和独立对话窗口共用一次查询。
+- **新版本提醒**　标题栏棱镜和「系统」页签显示红点。前台窗口会短暂显示提示，点击即可打开更新卡片。提示可以关闭，不抢输入焦点。同一版本只提醒一次，关闭提示后仍能看到红点。
+- **检查状态和开关**　当前已是最新版时，卡片会显示上次检查时间。关闭自动检查后仍可手动检查，重置外观设置会保留这个选择。
+- **网络异常处理**　普通网络错误会在 30 分钟后自动重试，保留已发现的新版信息。GitHub API 限流时，后台会尝试从本仓库发布页读取版本号，并提供「查看发布页」入口。
+- **下载前确认**　自动检查只读取公开发布信息。兼容的界面包仍需确认后才下载、验签。若自动发现的更新信息已过期，确认时会重新核对，版本或附件发生变化时需再次确认。需要完整安装包的版本会显示发布页入口。
+
+本版不提供 `codex-prism-ui.json`。后续兼容的界面更新仍支持热更新。检查请求不包含对话、壁纸、个人配置或账户凭据。Prism 在本机记录上次提醒的版本号，用于避免重复提示。
+
+### English
+
+**Run one Windows x64 installer to upgrade from v0.2.3 or earlier.** Choose Standalone for a bundled runtime or Lite if Node.js 22 or newer is already installed. Automatic checks require the updated service, so this release ships without a UI-only package.
+
+Prism checks stable releases on the first connection and every six hours while active. All windows share a single check. A red dot and a dismissible reminder lead to the update card without interrupting typing. Under **Alt + Shift + P → System → Live UI updates**, you can disable automatic checks or check manually. A failed check retries in the background. If GitHub limits API requests, Prism can still read the release tag from the project page. Downloads require confirmation, and compatible UI packages are verified before use.
+
+[查看自 v0.2.3 以来的代码变化](https://github.com/JinHuaSin1/codex-prism-plus/compare/v0.2.3...v0.2.4) · [中文说明](https://github.com/JinHuaSin1/codex-prism-plus/blob/v0.2.4/README.zh-CN.md) · [English guide](https://github.com/JinHuaSin1/codex-prism-plus/blob/v0.2.4/README.md)
+
+本项目基于 [XiGuaOhh/codex-prism](https://github.com/XiGuaOhh/codex-prism) 和 [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) 独立修改，遵循 GPL-3.0-only 协议，非官方版本。
 
 ## Codex Prism Plus v0.2.3（流光边框 · 灵动岛轮次统计 · 实时用量修复）
 
