@@ -139,6 +139,9 @@ function createFileState() {
     prevInputTokens: 0,
     calls: 0,
     turns: 0,
+    turnCalls: 0,
+    turnTools: 0,
+    totalTools: 0,
     // Structural token estimates for system / messages / tools segmentation
     estSystem: 0,
     estMessages: 0,
@@ -205,6 +208,8 @@ function applyParsedLine(state, obj) {
       }
     } else if (pType === 'custom_tool_call' || pType === 'function_call') {
       state.estTools += Math.max(16, estimatePayloadTokens(payload.input ?? payload.arguments ?? payload.name));
+      state.turnTools += 1;
+      state.totalTools += 1;
       if (ts > 0 && state.reqStartMs && !state.firstOutputMs && ts >= state.reqStartMs) {
         state.firstOutputMs = ts;
       }
@@ -233,6 +238,7 @@ function applyParsedLine(state, obj) {
       state.prevInputTokens = usage.inputTokens;
       state.lastUsage = usage;
       state.calls += 1;
+      state.turnCalls += 1;
       recordTiming(state, usage, ts);
       state.sawUsageRecordInCycle = true;
     }
@@ -246,6 +252,8 @@ function applyParsedLine(state, obj) {
     const pType = payload.type;
     if (pType === 'task_started') {
       state.turns += 1;
+      state.turnCalls = 0;
+      state.turnTools = 0;
       if (ts > 0) {
         state.reqStartMs = ts;
         state.firstOutputMs = 0;
@@ -280,6 +288,7 @@ function applyParsedLine(state, obj) {
           state.lastUsage = last;
           if (isNewCall) {
             state.calls += 1;
+            state.turnCalls += 1;
             recordTiming(state, last, ts);
           }
         }
@@ -399,6 +408,9 @@ export function buildSnapshot(state, globalRateLimits = null, now = Date.now()) 
     cacheAvgPct,
     calls: state?.calls || 0,
     turns: state?.turns || 0,
+    turnCalls: state?.turnCalls || 0,
+    turnSteps: state?.turnTools || 0,
+    totalSteps: state?.totalTools || 0,
     lastUsage: last,
     totalUsage: total,
     quota: {
@@ -422,6 +434,9 @@ export function buildSnapshot(state, globalRateLimits = null, now = Date.now()) 
     snapshot.cacheAvgPct ?? '',
     snapshot.totalUsage?.totalTokens ?? 0,
     snapshot.calls,
+    snapshot.turns,
+    snapshot.turnSteps,
+    snapshot.totalSteps,
     snapshot.activeTaskStartedAt,
     snapshot.quota.primary?.usedPercent ?? '',
     snapshot.quota.secondary?.usedPercent ?? '',

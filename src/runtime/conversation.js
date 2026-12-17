@@ -409,6 +409,7 @@ function mountConversation() {
   });
   return {
     apply:refresh, preview:feedback.preview,
+    telemetryChanged(){ feedback.refreshProgress(); },
     tintChanged() { rim?.refreshWpSpec(); sky?.invalidate(); glyphs?.invalidate(); wake(280); },
     destroy(){ readingClock.stop(); release(); },
   };

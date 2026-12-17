@@ -213,7 +213,10 @@ function mountTokenStats() {
     const speed = s.speedTokPerSec != null ? `${Number(s.speedTokPerSec).toFixed(1)} tok/s` : '--';
     const cache = s.cacheLastPct != null ? `${fmtPct(s.cacheLastPct, 1)} (avg ${fmtPct(s.cacheAvgPct, 0)})` : '--';
     const total = s.totalUsage ? fmtTokens(s.totalUsage.totalTokens) : '--';
-    return `${model} | CTX ${ctx} | ${speed} | Cache ${cache} | Total ${total}`;
+    const steps = s.totalSteps > 0
+      ? ` | ${s.turns || 1}T ${s.turnSteps || 0}/${s.totalSteps} steps`
+      : (s.turns > 0 ? ` | ${s.turns}T ${s.calls || 0} calls` : '');
+    return `${model} | CTX ${ctx} | ${speed} | Cache ${cache} | Total ${total}${steps}`;
   }
 
   function renderPopover() {
@@ -231,7 +234,7 @@ function mountTokenStats() {
       hasSession: false, model: '', effort: '', contextTokens: 0, contextWindow: 0,
       usedPercent: 0, remainingPercent: 100, breakdown: { system: 0, messages: 0, tools: 0 },
       speedTokPerSec: null, ttftSec: null, cacheLastPct: null, cacheAvgPct: null,
-      calls: 0, turns: 0, lastUsage: null, totalUsage: null,
+      calls: 0, turns: 0, turnCalls: 0, turnSteps: 0, totalSteps: 0, lastUsage: null, totalUsage: null,
     };
     const pct = Math.max(0, Math.min(100, Number(s.usedPercent) || 0));
     const pctInt = Math.round(pct);
@@ -379,10 +382,33 @@ function mountTokenStats() {
     const cacheBarPct = totIn > 0 ? Math.min(100, (totCached / totIn) * 100) : 0;
     const outSharePct = totAll > 0 ? Math.min(100, Math.max(totOut > 0 ? 3 : 0, ((totMiss + totOut) / totAll) * 100)) : 0;
 
+    const turns = Number(s.turns) || 0;
+    const turnSteps = Number(s.turnSteps) || 0;
+    const totalSteps = Number(s.totalSteps) || 0;
+    let badgeText = text('待机', 'Idle');
+    if (turns > 0 && totalSteps > 0) {
+      badgeText = turns > 1 && turnSteps > 0 && turnSteps < totalSteps
+        ? text(`第 ${turns} 轮 · ${turnSteps}/${totalSteps} 步`, `T${turns} · ${turnSteps}/${totalSteps} steps`)
+        : text(`${turns} 轮 · ${totalSteps} 步`, `${turns}T · ${totalSteps} steps`);
+    } else if (totalSteps > 0) {
+      badgeText = text(`${totalSteps} 步`, `${totalSteps} steps`);
+    } else if (s.calls > 0) {
+      badgeText = turns > 0
+        ? text(`${turns} 轮 · ${s.calls} 次请求`, `${turns}T · ${s.calls} calls`)
+        : text(`${s.calls} 次请求`, `${s.calls} calls`);
+    }
+    const badge = el('span', 'cp-tp-badge', badgeText);
+    if (turns > 0 || totalSteps > 0 || s.calls > 0) {
+      badge.title = text(
+        `共 ${turns} 轮 · 当前轮次 ${turnSteps} 步 · 累计 ${totalSteps} 步 · ${s.calls || 0} 次请求`,
+        `${turns} turns · ${turnSteps} steps this turn · ${totalSteps} total steps · ${s.calls || 0} calls`
+      );
+    }
+
     const sessionHead = el('div', 'cp-tp-sec-head',
       el('div', 'cp-tp-sec-title',
         el('strong', '', text('会话消耗', 'Session Usage')),
-        el('span', 'cp-tp-badge', s.calls > 0 ? text(`${s.calls} 次请求`, `${s.calls} calls`) : text('待机', 'Idle'))),
+        badge),
       el('span', 'cp-tp-sec-total', totAll > 0 ? text('总计 ', 'Total ') + fmtTokens(totAll) : '--'));
 
     const cacheFill = el('span', 'cp-tp-bar-fill is-cache');
@@ -507,6 +533,7 @@ function mountTokenStats() {
       renderPill();
       if (open) renderPopover();
     }
+    effects?.telemetryChanged?.();
   }
 
   function refreshConfig() {
@@ -540,5 +567,15 @@ function mountTokenStats() {
     return Number.isFinite(t) && t > 0 ? t : 0;
   }
 
-  return { apply, receive, refreshConfig, reportContext, getActiveTaskStart, destroy };
+  function getTaskProgress() {
+    if (!data?.hasSession) return null;
+    return {
+      turns: Number(data.turns) || 0,
+      turnSteps: Number(data.turnSteps) || 0,
+      totalSteps: Number(data.totalSteps) || 0,
+      calls: Number(data.calls) || 0,
+    };
+  }
+
+  return { apply, receive, refreshConfig, reportContext, getActiveTaskStart, getTaskProgress, destroy };
 }

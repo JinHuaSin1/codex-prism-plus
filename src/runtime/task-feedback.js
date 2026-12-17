@@ -68,7 +68,7 @@ function mountTaskFeedback() {
     }
     chip.style.left=Math.round(x)+'px';
     chip.style.top=Math.round(y)+'px';
-    chip.style.maxWidth=Math.max(60,Math.min(372,space))+'px';
+    chip.style.maxWidth=Math.max(60,Math.min(420,space))+'px';
     setAttr(chip,'data-compact',space<288?'':null);
   }
   function dropIsland(){
@@ -168,9 +168,12 @@ function mountTaskFeedback() {
       size.observe(pane);if(bar)size.observe(bar);
       position();
     }
+    const prog = !demo ? tokenStats?.getTaskProgress?.() : null;
+    const pTurns = prog?.turns || 0;
+    const pSteps = prog?.turnSteps || 0;
     if(!running||doc.hidden){clearInterval(clockTimer);clockTimer=0;}
     else if(!clockTimer){tick();clockTimer=setInterval(tick,1000);}
-    const key=[kind,files,test,!!demo,config.language,de.lang,moving()].join(':');
+    const key=[kind,files,test,pTurns,pSteps,!!demo,config.language,de.lang,moving()].join(':');
     if(key===stamp)return;
     const prior=chip.dataset.phase;
     stamp=key;chip.dataset.phase=kind;
@@ -181,6 +184,13 @@ function mountTaskFeedback() {
       for(let i=0;i<5;i++)glyph.append(el('i'));
     }else glyph.append(kind==='done'?icon('check',15):kind==='stopped'?'■':'!');
     meta.replaceChildren();
+    if(pTurns>0 && pSteps>0) {
+      meta.append(el('span','',text(`第 ${pTurns} 轮 · ${pSteps} 步`,`T${pTurns} · ${pSteps} steps`)));
+    } else if(pSteps>0) {
+      meta.append(el('span','',text(`${pSteps} 步`,`${pSteps} steps`)));
+    } else if(pTurns>1) {
+      meta.append(el('span','',text(`第 ${pTurns} 轮`,`Turn ${pTurns}`)));
+    }
     if(files>0)meta.append(el('span','',files+text(' 个文件',files===1?' file':' files')));
     if(test==='passed'||test==='failed'){
       const ok=test==='passed';
@@ -260,6 +270,11 @@ function mountTaskFeedback() {
     }
     clear();
   }
+  function refreshProgress(){
+    if(!box || !pane || demo || live.phase==='idle') return;
+    if(live.phase==='working') syncClockFromLive(false);
+    updateIsland(live);
+  }
   listen(win,'resize',position);
-  return {apply,preview,clear,suspend};
+  return {apply,preview,clear,suspend,refreshProgress};
 }

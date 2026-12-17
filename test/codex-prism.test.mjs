@@ -209,7 +209,12 @@ test('token telemetry switches automatically to newer continuation rollout files
     contFile,
     [
       { timestamp: '2026-12-16T07:03:53.000Z', type: 'session_meta', payload: { id: tid, context_window: 258400 } },
+      { timestamp: '2026-12-16T07:03:54.000Z', type: 'event_msg', payload: { type: 'task_started' } },
+      { timestamp: '2026-12-16T07:03:56.000Z', type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec_command', input: 'ls' } },
+      { timestamp: '2026-12-16T07:04:00.000Z', type: 'event_msg', payload: { type: 'turn_aborted' } },
       { timestamp: startedIso, type: 'event_msg', payload: { type: 'task_started' } },
+      { timestamp: '2026-12-16T07:05:02.000Z', type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec_command', input: 'git status' } },
+      { timestamp: '2026-12-16T07:05:05.000Z', type: 'response_item', payload: { type: 'function_call', name: 'read_file', arguments: '{}' } },
       { timestamp: '2026-12-16T07:05:10.000Z', type: 'token_usage_record', payload: { thread_id: tid, model: 'gpt-6.3-astra', usage: { input_tokens: 120000, cached_input_tokens: 114000, output_tokens: 1500, total_tokens: 121500 }, thread_token_usage: { input_tokens: 5500000, cached_input_tokens: 5100000, output_tokens: 38000, total_tokens: 5538000 } } },
     ].map(x => JSON.stringify(x)).join('\n') + '\n'
   );
@@ -218,6 +223,9 @@ test('token telemetry switches automatically to newer continuation rollout files
   assert.equal(nextSnap.contextTokens, 121500);
   assert.equal(nextSnap.totalUsage.totalTokens, 5538000);
   assert.equal(nextSnap.activeTaskStartedAt, Date.parse(startedIso));
+  assert.equal(nextSnap.turns, 2);
+  assert.equal(nextSnap.turnSteps, 2);
+  assert.equal(nextSnap.totalSteps, 3);
   assert.equal(nextSnap.cacheLastPct, 95);
 });
 
