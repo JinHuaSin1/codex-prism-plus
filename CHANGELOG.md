@@ -1,5 +1,10 @@
 # 更新日志 · Changelog
 
+## 未发布 · Unreleased
+
+- **更新提醒**　Prism 后台默认在连接窗口后自动检查 GitHub 正式版，之后每 6 小时检查一次。发现新版本时，标题栏和系统页签显示红点，点击提示可查看更新。自动检查可关闭，下载仍需确认。此功能需要新版后台。
+- **Update reminders**　The service checks stable releases at startup and every 6 hours while connected. A one-time reminder opens the update card, with dots on the title bar and System tab. Checks can be disabled and downloads still require confirmation. This feature requires the updated service.
+
 ## Codex Prism Plus v0.2.3（流光边框 · 灵动岛轮次统计 · 实时用量修复）
 
 **推荐使用 Windows 安装包升级。** 界面热更新只更新界面，后台统计、快捷方式和卸载修复随安装包提供。

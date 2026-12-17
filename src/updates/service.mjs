@@ -4,7 +4,7 @@ import path from 'node:path';
 import {assertNoSymlink,atomicWriteFileSync,getPaths} from '../config/store.mjs';
 import {BASE_VERSION,compileRuntimeBundle} from '../runtime/bundle-compiler.mjs';
 import {compare,LIMIT,verifyPackage} from './release.mjs';
-import {latest,download} from './github.mjs';
+import {latest,latestTag,download} from './github.mjs';
 
 const statusFile=home=>path.join(getPaths(home).root,'ui-update.json');
 // Offline escape hatch for a signed UI that fails on a particular host.
@@ -18,14 +18,16 @@ export function resetUi(homeDir){
   return true;
 }
 const label=slot=>slot?.ui.version||BASE_VERSION;
+const CHECK_INTERVAL=6*60*60*1000;
+const RETRY_INTERVAL=30*60*1000;
 const busy=new Set(['checking','fetching','applying']);
 const known=new Set(['rate','denied','unpublished','incompatible','download','expired','recovery','interrupted']);
 const timedOut=err=>err?.name==='TimeoutError'||err?.cause?.name==='TimeoutError'||err?.cause?.code==='UND_ERR_CONNECT_TIMEOUT';
 
-export function createUpdater({homeDir,notify=()=>{},request=fetch,verify=verifyPackage,now=Date.now}={}){
+export function createUpdater({homeDir,notify=()=>{},request=fetch,verify=verifyPackage,now=Date.now,canAutoCheck=()=>true}={}){
   const file=statusFile(homeDir);
   let active=null,previous=null,canRollback=false,phase='idle',offer=null,job=null;
-  let published=null;
+  let published=null,checkedAt=null,lookup=null,nextCheck=0,commandId=0;
   function slot(raw,expected) {
     const ui=verify(raw,expected);
     if(compare(ui.version,BASE_VERSION)<=0) throw Error('incompatible');
@@ -52,31 +54,68 @@ export function createUpdater({homeDir,notify=()=>{},request=fetch,verify=verify
     active=previous=null;canRollback=false;phase='recovery';
   }
   function state(){
-    return {phase,base:BASE_VERSION,published,current:label(active),previous:canRollback?label(previous):null,
-      available:offer?.version||null,bytes:offer?.size||0};
+    return {phase,base:BASE_VERSION,published,checkedAt,current:label(active),previous:canRollback?label(previous):null,
+      available:offer?.version||null,bytes:offer?.size||0,automatic:!!offer?.automatic};
   }
   function update(next,restore=null){
     phase=next;
     notify(state(),restore);
   }
+  // Manual checks can join an in-flight poll. Only a confirmed install may fetch an asset.
+  function lookupRelease(){
+    return lookup??=latest(request).then(asset=>{
+      nextCheck=now()+CHECK_INTERVAL;
+      return asset;
+    },err=>{
+      nextCheck=now()+(err.message==='rate'?CHECK_INTERVAL:RETRY_INTERVAL);
+      throw err;
+    }).finally(()=>{lookup=null;});
+  }
+  function showRelease(asset,automatic=false){
+    checkedAt=now();
+    published=asset.version;
+    offer=null;
+    if(compare(asset.version,label(active))<=0)return update('current');
+    offer={...asset,automatic,expires:checkedAt+600000};
+    update(asset.tagOnly?'releaseOnly':asset.manual?'incompatible':'available');
+  }
+  async function checkIfDue(){
+    if(lookup || now()<nextCheck || busy.has(phase) || phase==='recovery' || !canAutoCheck())return;
+    const before=commandId;
+    const relevant=()=>before===commandId && canAutoCheck();
+    try {
+      const asset=await lookupRelease().catch(async err=>{
+        if(err.message!=='rate' || !relevant())throw err;
+        return {version:await latestTag(request),manual:true,tagOnly:true};
+      });
+      // A manual command or opt-out takes precedence over a late background result.
+      if(relevant() && !(asset.tagOnly && offer?.version===asset.version))showRelease(asset,true);
+    } catch {
+      // A failure belongs in Settings only. Never clear a previously discovered release.
+      if(relevant() && ['idle','current'].includes(phase))update('autoFailed');
+    }
+  }
   async function command(entry,msg){
     if(busy.has(phase)||!['check','install','rollback'].includes(msg.action))return;
-    const checking=msg.action==='check';
+    commandId++;
     try {
-      if(checking){
+      if(msg.action==='check'){
         offer=null;
         published=null;
         update('checking');
-        const asset=await latest(request);
-        published=asset.version;
-        if(compare(asset.version,label(active))<=0)return update('current');
-        offer={...asset,expires:now()+600000};
-        return update(asset.manual?'incompatible':'available');
+        return showRelease(await lookupRelease());
       }
       let next;
       if(msg.action==='install'){
-        if(phase!=='available'||!offer||offer.manual||offer.version!==msg.version||now()>=offer.expires) throw Error('expired');
+        if(phase!=='available'||!offer||offer.manual||offer.version!==msg.version) throw Error('expired');
         const asset=offer;
+        if(now()>=asset.expires){
+          if(!asset.automatic)throw Error('expired');
+          // A badge can outlive the ten-minute offer. Reconfirm any changed release.
+          update('checking');
+          const fresh=await lookupRelease();
+          if(['version','id','size','digest'].some(key=>fresh[key]!==asset[key]))return showRelease(fresh);
+        }
         update('fetching');
         let raw;
         try { raw=await download(asset,request); }
@@ -94,7 +133,7 @@ export function createUpdater({homeDir,notify=()=>{},request=fetch,verify=verify
       update('applying');
     } catch(err){
       offer=null;
-      update(timedOut(err)?'timeout':known.has(err.message)?err.message:checking?'network':'rejected');
+      update(timedOut(err)?'timeout':known.has(err.message)?err.message:phase==='checking'?'network':'rejected');
     }
   }
   // Only the daemon poll loop may switch bundles. A failed window or save
@@ -125,5 +164,5 @@ export function createUpdater({homeDir,notify=()=>{},request=fetch,verify=verify
       update(restored?'interrupted':'recovery',entry);
     }
   }
-  return {command,apply,state,get ui(){return active?.ui||null;},get pending(){return !!job;}};
+  return {command,checkIfDue,apply,state,get ui(){return active?.ui||null;},get pending(){return !!job;}};
 }

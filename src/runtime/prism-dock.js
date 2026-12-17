@@ -5,13 +5,18 @@ function mountPrismDock() {
   host.id = 'codex-prism-dock-host';
   const shadow = host.attachShadow({mode:'open'});
   let open = false, activeTab = 'appearance', previous, titlebar;
-  let importing = false, updateTimer, iconTimer;
+  let importing = false, updateTimer, iconTimer, reminderTimer, announcedVersion, viewedVersion;
   let toastTimer, busyTimer, confirmNode, dragging, lastRender, lastWidth, positionId;
   const views = {appearance:appearanceView,wallpaper:wallpaperView,motion:motionView,mascot:mascotView,system:systemView};
-  const opener = button('trigger','Prism Dock',()=>setOpen(!open),mark());
-  opener.title='Prism Dock   ·   Alt + Shift + P';
+  const opener = button('trigger','Prism Dock',()=>{
+    if (!open && host.dataset.updateAvailable && host.dataset.updateAvailable!==viewedVersion) viewUpdate();
+    else setOpen(!open);
+  },mark());
   opener.setAttribute('aria-keyshortcuts','Alt+Shift+P');
   opener.setAttribute('aria-controls','prism-panel');
+  const reminder = el('div','update-reminder');
+  reminder.setAttribute('role','status');
+  reminder.hidden=true;
   const head = el('header','dock-head');
   const rail = el('nav','dock-rail');
   const main = el('main','dock-main');
@@ -31,7 +36,7 @@ function mountPrismDock() {
   const upload = el('input');
   upload.type='file'; upload.hidden=true;
   upload.accept='image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm';
-  shadow.append(el('style','',DOCK_CSS),opener,panel,upload);
+  shadow.append(el('style','',DOCK_CSS),opener,reminder,panel,upload);
   doc.body.append(host);
   const ui = {
     filter:'all',busy:false,toast,hide,ask,refresh:()=>render(true),
@@ -142,8 +147,50 @@ function mountPrismDock() {
       notice.hidden=true;
       if (restore) (previous?.isConnected ? previous : opener).focus({preventScroll:true});
       previous=null;
+      syncUpdateNotice();
     }
   }
+  function viewUpdate() {
+    activeTab='system';
+    setOpen(true);
+    main.querySelector('.update-card')?.scrollIntoView({block:'nearest',container:'nearest'});
+  }
+  function hideReminder() {
+    clearTimeout(reminderTimer);
+    reminder.hidden=true;
+  }
+  function syncUpdateNotice() {
+    const {phase,available,automatic}=ui.update;
+    const version=config.enabled && (!automatic || config.autoCheckUpdates) &&
+      ['available','incompatible','releaseOnly'].includes(phase) && available;
+    const message=version ? text('Prism v'+version+' 可更新','Prism v'+version+' available') : '';
+    setAttr(host,'data-update-available',version || null);
+    setAttr(opener,'aria-description',message || null);
+    opener.title=(message || 'Prism Dock')+'   ·   Alt + Shift + P';
+    const system=rail.querySelector('[data-tab="system"]');
+    if(system)setAttr(system,'aria-description',message || null);
+    if(open || !version || !automatic || doc.hidden)hideReminder();
+    if(!version || doc.hidden || !doc.hasFocus() || (open && activeTab!=='system'))return;
+    if(open)viewedVersion=version;
+    if(!automatic || announcedVersion===version)return;
+    // Only the foreground window announces a release. Share just its version across launches.
+    announcedVersion=version;
+    try {
+      const key='codex-prism:update-notice';
+      if(win.localStorage.getItem(key)===version)return;
+      win.localStorage.setItem(key,version);
+    } catch { /* Storage can be unavailable. The in-memory guard still applies. */ }
+    if(open)return;
+    const view=text('查看更新','View update');
+    reminder.replaceChildren(button('update-preview',view,viewUpdate,mark(),el('strong','',message),
+      el('span','text-button',text('查看','View')),icon('arrow',13)),
+      action('close',text('关闭更新提醒','Dismiss update reminder'),hideReminder));
+    reminder.hidden=false;
+    clearTimeout(reminderTimer);
+    reminderTimer=setTimeout(hideReminder,10000);
+  }
+  listen(win,'focus',syncUpdateNotice);
+  listen(doc,'visibilitychange',syncUpdateNotice);
   function updateState(state,restore=false) {
     clearTimeout(updateTimer);
     clearTimeout(iconTimer);
@@ -155,7 +202,8 @@ function mountPrismDock() {
       updateTimer=setTimeout(()=>updateState({...state,phase:'offline'}),state.phase==='checking'?15000:90000);
     }
     if (restore && !open && !doc.hidden) { activeTab='system';setOpen(true); }
-    else if (activeTab==='system') render(true);
+    else if (open && activeTab==='system') render(true);
+    else syncUpdateNotice();
   }
   function systemClick(event) {
     return event instanceof MouseEvent && event.isTrusted && panel.contains(event.currentTarget) &&
@@ -258,6 +306,7 @@ function mountPrismDock() {
       (id==='system'?bottom:top).append(b);
     }
     rail.replaceChildren(top,bottom);
+    syncUpdateNotice();
     const content=views[activeTab](ui);
     if (!config.enabled && activeTab!=='system') content.unshift(button('upload',text('已暂停 · 点击恢复','Paused · Enable Prism'),()=>patchConfig({enabled:true})));
     main.replaceChildren(...content);
@@ -280,6 +329,7 @@ function mountPrismDock() {
     setAttr(opener,'aria-expanded',open);
     if (!dragging) width(config.dockWidth);
     if (!titlebar?.isConnected) schedulePosition();
+    if(!open)syncUpdateNotice();
     render();
   }
   function mediaError(reason) {
@@ -362,6 +412,7 @@ function mountPrismDock() {
       if (media || activeTab==='wallpaper') render(true);
     },
     destroy() {
+      hideReminder();
       clearTimeout(updateTimer); clearTimeout(iconTimer); clearTimeout(busyTimer); clearTimeout(toastTimer); cancelAnimationFrame(positionId);
       visibility.disconnect(); watchedBars.clear();
       observer.disconnect(); titlebar?.removeAttribute('data-codex-prism-titlebar-anchor');

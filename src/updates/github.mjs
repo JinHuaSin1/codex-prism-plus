@@ -1,4 +1,4 @@
-/* Codex Prism · GPL-3.0-only · Only reached by a manual Dock action. */
+/* Codex Prism · GPL-3.0-only · Release metadata checks and confirmed UI downloads. */
 import {ASSET,PROJECT,LIMIT,digest,validVersion} from './release.mjs';
 import {setTimeout as wait} from 'node:timers/promises';
 
@@ -10,7 +10,7 @@ async function read(url,binary,limit,request) {
   const signal=AbortSignal.timeout(binary?20000:10000);
   const init={redirect:'manual',credentials:'omit',referrerPolicy:'no-referrer',signal,
     headers:{...headers,Accept:binary?'application/octet-stream':'application/vnd.github+json'}};
-  // One retry per user action, sharing the original deadline across both
+  // One retry per request, sharing the original deadline across both
   // hosts. Never retry rate limits, verification failures or redirects.
   let retried=false;
   async function get(address,options) {
@@ -59,6 +59,21 @@ export async function latest(request=fetch){
   // Never follow URLs supplied by a renderer or by release text.
   return {version,id:asset.id,size:asset.size,digest:asset.digest};
 }
+
+// The public "latest release" page can still identify a new tag when the
+// REST API quota is exhausted. Never follow the redirect or infer an asset.
+export async function latestTag(request=fetch){
+  const releases='https://github.com/'+PROJECT+'/releases/';
+  const response=await request(releases+'latest',{method:'HEAD',redirect:'manual',credentials:'omit',
+    referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000),headers:{'User-Agent':headers['User-Agent']}});
+  const location=response.headers.get('location')||'';
+  const prefix=releases+'tag/';
+  if(response.status!==302 || !location.startsWith(prefix))throw Error('redirect');
+  const version=location.slice(prefix.length).replace(/^v/,'');
+  if(!validVersion(version))throw Error('incompatible');
+  return version;
+}
+
 export async function download(asset,request=fetch){
   const bytes=await read(api+'assets/'+asset.id,true,asset.size,request);
   if(bytes.length!==asset.size || (asset.digest && asset.digest!==digest(bytes))) throw Error('integrity');

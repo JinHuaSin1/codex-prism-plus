@@ -1877,6 +1877,42 @@ test('shortcut icon card offers a standalone tool on older hosts and only sends 
   assert.deepEqual(requests,[]);
 });
 
+test('a background release is visible outside the Dock once, opens System and never starts a download',async t=>{
+  const page=await fixture(t,{language:'zh-CN',dockWidth:380});
+  page.setDefaultTimeout(4000);
+  await page.setViewportSize({width:900,height:550});
+  await page.evaluate(()=>{
+    window.calls=[];
+    window.__codexPrismHostCall=s=>calls.push(JSON.parse(s));
+    document.querySelector('.ProseMirror').focus();
+  });
+  const state={phase:'available',available:'8001.0.1',current:BASE_VERSION,bytes:835205,automatic:true};
+  const push=patch=>page.evaluate(s=>window.__codexPrismUpdateState(s),{...state,...patch});
+  const reminder=page.locator('.update-reminder');
+  const trigger=page.locator('.trigger');
+  const card=page.locator('.update-card');
+  await push();
+  assert.equal(await reminder.isVisible(),true);
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+  assert.match(await trigger.getAttribute('title'),/8001\.0\.1/);
+  assert.equal(await page.locator('.ProseMirror').evaluate(n=>document.activeElement===n),true);
+  await reminder.getByRole('button',{name:'关闭更新提醒'}).click();
+  await push();
+  assert.equal(await reminder.isVisible(),false);
+  await trigger.click();
+  assert.equal(await card.getByRole('button',{name:'更新到 v8001.0.1'}).isVisible(),true);
+  await page.keyboard.press('Escape');
+  await push({phase:'incompatible',available:'8001.0.2',bytes:0});
+  await reminder.getByRole('button',{name:'查看更新'}).click();
+  assert.equal(await card.getByRole('link',{name:'查看发布页'}).getAttribute('href'),
+    'https://github.com/JinHuaSin1/codex-prism-plus/releases/latest');
+  assert.equal(await card.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
+  await card.getByRole('switch',{name:'自动检查更新'}).click();
+  assert.equal(await trigger.getAttribute('aria-description'),null);
+  assert.deepEqual(await page.evaluate(()=>calls.filter(m=>['patchConfig','uiUpdate'].includes(m.type))),
+    [{type:'patchConfig',patch:{autoCheckUpdates:false}}]);
+});
+
 test('the System card checks only on trusted clicks, confirms updates and can roll back without a page reload',async t=>{
   const page=await fixture(t,{language:'zh-CN',dockWidth:380});
   page.setDefaultTimeout(4800);

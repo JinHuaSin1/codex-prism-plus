@@ -120,7 +120,9 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
       showUpdate(entry,state,entry===restore && !!entry.reopen);
     }
   }
-  const updater=createUpdater({homeDir,notify});
+  let lastCfg = readConfig(homeDir);
+  const updater=createUpdater({homeDir,notify,
+    canAutoCheck:()=>!stopping && lastCfg.enabled && lastCfg.autoCheckUpdates});
   async function repairIcon(){
     if(iconRepair==='busy')return;
     iconRepair='busy';
@@ -134,7 +136,6 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
   let lastBareCheckAt = 0;
   let bareCodexRunning = false;
   let configRev = '';
-  let lastCfg = readConfig(homeDir);
   const telemetry = createTokenTelemetryReader({ homeDir });
   const heatmap = createUsageHeatmapReader({ homeDir });
 
@@ -304,6 +305,8 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
     if (type === 'resetConfig') {
       const cur = readConfig(homeDir);
       const def = createDefaultConfig();
+      // Resetting appearance must not re-enable a disabled network check.
+      def.autoCheckUpdates = cur.autoCheckUpdates;
       // Preserve imported wallpaper reference unless user removes it explicitly
       def.wallpaper = { ...def.wallpaper, file: cur.wallpaper.file, name: cur.wallpaper.name, mime: cur.wallpaper.mime, kind: cur.wallpaper.kind, library: cur.wallpaper.library, favorites: cur.wallpaper.favorites, recent: cur.wallpaper.recent, enabled: false };
       const nextCfg = writeConfig(def, homeDir);
@@ -538,6 +541,9 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
           lastBundle=compileRuntimeBundle(readConfig(homeDir),updater.ui);
           bundleVersion=lastBundle.version;
         }
+        // One non-blocking check for all attached windows, including detached chats.
+        if(ready.length)void updater.checkIfDue();
+        const uiState=updater.state();
         configRev = nextCfgRev;
         report({
           status: ready.length ? 'ready' : complete ? 'waiting-for-window' : 'ui-unavailable',
@@ -547,7 +553,8 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
           packageFamily: endpoint.packageFamily,
           bundleVersion,
           bareCodexRunning: false,
-          uiVersion:updater.state().current,
+          uiVersion:uiState.current,
+          uiUpdate:{phase:uiState.phase,published:uiState.published,checkedAt:uiState.checkedAt},
         });
       } catch (err) {
         if(updater.pending)await updater.apply([],activate);

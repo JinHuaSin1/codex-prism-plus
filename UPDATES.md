@@ -20,3 +20,5 @@ v0.2.1 的完整包增加了可选配置字段。签名界面在 v0.2.0 上通�
 在旧版测试环境中手动检查、取消、确认、重启 Prism 和离线回退。验证主窗口、独立对话窗口、中文输入、壁纸和面板。旧安装仅接受严格递增的正式版本号、相同协议、完全匹配的文件清单和有效发布签名。传输限制为 3 MiB。缓存原子写入，保留上一代。若已发布版本出现问题，请暂停分发有问题的附件并发布更高版本的修复包，提醒用户使用面板回退或 `npm run update:reset`。
 
 检查使用 [GitHub 最新正式版接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)，确认后通过 [GitHub 发布附件接口](https://docs.github.com/en/rest/releases/assets#get-a-release-asset) 获取签名文件。签名覆盖 UTF-8 编码的原始 payload 字符串，使用 SHA-256 与 ECDSA P-256，编码为 IEEE P1363。
+
+自动检查由完整安装包内的后台执行。首次连接启用 Prism 的窗口后，所有窗口共用一次查询，之后每 6 小时检查一次，普通网络错误 30 分钟后重试。API 限流时，后台只读取仓库 `releases/latest` 的 HEAD 响应，只接受指向本仓库正式版标签的重定向，不跟随链接。这个结果只用于提醒，不能用于下载。发布前请同时验证仅含完整安装包和含签名界面附件的版本，确认旧后台仍可手动检查。

@@ -27,6 +27,29 @@ svg { flex:none; }
 .prism-logo i:nth-child(2) { clip-path:polygon(50% 4%,50% 64%,100% 88%); background:linear-gradient(35deg,#8b75d7 33%,#ddd6ff 69%,#fff); }
 .prism-logo i:nth-child(3) { clip-path:polygon(50% 65%,100% 88%,0 88%); background:linear-gradient(90deg,#5cc7ed,#a39eef 47%,#efb3a9 83%,#ffd992); }
 .trigger .prism-logo { width:19px; }
+:host([data-update-available]) .trigger .prism-logo::after,
+:host([data-update-available]) .rail-btn[data-tab="system"]::before {
+  content:""; position:absolute; width:7px; height:7px; border-radius:50%;
+  background:#ff586c; box-shadow:0 0 0 1.5px var(--dock-solid); pointer-events:none;
+}
+.trigger .prism-logo::after { top:-2px; right:-4px; }
+.rail-btn[data-tab="system"]::before { top:6px; right:7px; }
+.update-reminder {
+  position:fixed; top:calc(var(--dock-titlebar-inset,36px) + 10px); right:14px;
+  max-width:calc(100vw - 28px); display:flex; align-items:center; gap:4px; padding:6px 8px;
+  pointer-events:auto; border-radius:14px; border:1px solid var(--hairline-strong);
+  background:linear-gradient(110deg,var(--accent-soft),transparent 70%),var(--dock-solid);
+  box-shadow:0 6px 22px #0003; -webkit-app-region:no-drag;
+}
+.update-preview {
+  min-width:0; display:flex; align-items:center; gap:8px; padding:5px 4px; border-radius:8px;
+}
+.update-preview:hover { background:var(--group-hover); }
+.update-preview .prism-logo { width:18px; }
+.update-preview strong { font-weight:600; overflow-wrap:anywhere; }
+.update-preview .text-button { margin-left:6px; }
+.update-preview svg { color:var(--accent); margin-left:-6px; }
+.update-reminder .icon-button { flex:none; }
 .prism-dock { border-left:1px solid var(--hairline); isolation:isolate; line-height:1.48; }
 :host([data-dock-open="0"]) .prism-dock {
   transform:translateX(102%); visibility:hidden; opacity:0; pointer-events:none;
@@ -280,6 +303,8 @@ svg { flex:none; }
 .update-version {display:inline-flex;align-items:center;gap:6px;color:var(--accent);font:12px/1.5 var(--font-mono)}
 .update-version i {width:6px;height:6px;border-radius:100%;background:currentColor}
 .update-actions .chip {min-height:32px;gap:6px;flex:auto}
+.update-actions a {box-sizing:border-box;line-height:1.42;text-decoration:none}
+.update-actions .chip.primary:hover {background:var(--accent);color:var(--ink-on-accent);filter:brightness(1.08)}
 .shortcut-card {gap:9px}
 .shortcut-card .chip {min-height:32px;gap:6px}
 .shortcut-card:is([data-state="repaired"],[data-state="current"]) .chip {background:var(--accent-soft);color:var(--accent)}

@@ -583,8 +583,9 @@ function mascotView(ui) {
     card(bondPanel()),
   ];
 }
+const prismRepo = 'https://github.com/JinHuaSin1/codex-prism-plus';
 function supportCard(ui) {
-  const repo = 'https://github.com/JinHuaSin1/codex-prism-plus';
+  const repo = prismRepo;
   const star = el('a','chip project-star',icon('star',15),'GitHub Star');
   Object.assign(star, { href:repo, target:'_blank', rel:'noopener noreferrer', title:repo });
   star.dataset.focus='project-star';
@@ -640,22 +641,29 @@ function supportCard(ui) {
   return group;
 }
 function updateCard(ui) {
-  const {phase,current,previous,available,bytes,published,base}=ui.update;
+  const {phase,current,previous,available,bytes,published,base,checkedAt}=ui.update;
   const busy=['checking','fetching','applying'].includes(phase);
   const size=Math.ceil(bytes/1024)+' KB';
   const messages={
-    idle:['手动检查 GitHub 正式版，确认后更新界面。','Manually check stable releases on GitHub. Confirm before updating.'],
+    idle:config.autoCheckUpdates ?
+      ['启动后及每 6 小时检查 GitHub 正式版，确认后才下载。','Check GitHub at startup and every 6 hours. Downloads require confirmation.'] :
+      ['手动检查 GitHub 正式版，确认后才下载。','Check GitHub manually. Downloads require confirmation.'],
     checking:['正在检查 GitHub 正式版…','Checking GitHub for releases…'],
+    autoFailed:config.autoCheckUpdates && ['自动检查未成功，稍后会重试。','Automatic check failed. Prism will retry later.'],
     current:published && published!==current ?
       ['本机界面版本高于 GitHub 正式版 v'+published+'，已保留本机版本。','Your local UI is newer than the GitHub release v'+published+'. No changes made.'] :
-      ['暂时没有更新的正式版。','No newer release is available.'],
+      ['已是最新版本。','Up to date.'],
     available:['发现 v'+available+' · '+size+'，安装前将验证发布签名。','v'+available+' available · '+size+'. The signature will be verified.'],
     fetching:['正在下载并验证签名…','Downloading and verifying the signature…'],
     applying:['正在切换并检查所有窗口…','Switching and checking all windows…'],
     installed:['已更新所有窗口，设置和图库已保留。','All windows updated. Settings and gallery preserved.'],
     rolledBack:['已恢复上一版界面。','Previous interface restored.'],
     unpublished:['暂未找到正式发布的版本。','No published release found.'],
-    incompatible:['这个版本需要完整安装包。请查看项目发布说明。','This release needs a full install. See the project releases.'],
+    releaseOnly:['发现 v'+available+'。GitHub 暂时限制了查询，可先查看发布页，稍后再检查热更新。',
+      'v'+available+' is available. GitHub is rate limiting requests. View the release or check again later.'],
+    incompatible:available ?
+      ['发现 v'+available+'，请前往发布页获取完整安装包。','v'+available+' is available. Get the full installer from GitHub.'] :
+      ['这个版本需要完整安装包。请查看项目发布说明。','This release needs a full install. See the project releases.'],
     network:['无法连接 GitHub 更新接口，请检查网络后重试。','Cannot reach the GitHub API. Check your connection and try again.'],
     timeout:['连接 GitHub 超时，原版本已保留。请稍后重新检查。','GitHub timed out. Your version is unchanged. Check again later.'],
     denied:['GitHub 拒绝访问，请检查网络或稍后重试。','GitHub denied access. Check your connection or try again later.'],
@@ -668,6 +676,11 @@ function updateCard(ui) {
     offline:['守护进程未响应，请检查 Prism 是否运行。','No response from the Prism service.'],
   };
   const detail=note(text(...(messages[phase]||messages.idle)));
+  if(phase==='current' && Number.isFinite(checkedAt)){
+    const time=new Date(checkedAt).toLocaleString(text('zh-CN','en'),{
+      month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    detail.append(' ',text('上次检查 '+time,'Last checked '+time));
+  }
   if(base && base!==current)detail.append(' ',text('后台仍为 v'+base+'，热更新只替换界面。','Service v'+base+' is unchanged by UI updates.'));
   detail.setAttribute('role','status');
   const check=button('chip',text('检查更新','Check for updates'),ev=>ui.requestUpdate(ev,'check'),icon('reload',14),text('检查更新','Check for updates'));
@@ -681,10 +694,21 @@ function updateCard(ui) {
   }
   if(phase==='available')confirm('install',available,text('更新到 v','Install v')+available,
     text('从 GitHub 下载并在所有窗口运行 v'+available+' 的界面代码？保留当前设置，可回退一次。','Download v'+available+' from GitHub and run its UI code in all windows? Settings stay in place. One rollback is available.'));
+  if(phase==='incompatible' || phase==='releaseOnly'){
+    const link=el('a','chip primary',text('查看发布页','View release'),icon('arrow',14));
+    Object.assign(link,{href:prismRepo+'/releases/latest',target:'_blank',rel:'noopener noreferrer'});
+    actions.append(link);
+  }
   if(previous && !busy)confirm('rollback',previous,text('回退到 v','Restore v')+previous,
     text('离线恢复到 v'+previous+'？当前更新将被移除。','Restore v'+previous+' offline? The current update will be removed.'));
   const badge=el('span','update-version',el('i'),'v'+current);
-  const group=card(heading(text('界面热更新','Live UI updates'),badge),detail,actions);
+  const auto=text('自动检查更新','Check automatically');
+  // Older hosts can still load these UI sources, but cannot schedule checks.
+  const setting=typeof config.autoCheckUpdates==='boolean' && line(auto,
+    toggle(auto,config.autoCheckUpdates,v=>patchConfig({autoCheckUpdates:v}),
+      text('启动后及每 6 小时检查 GitHub 正式版。有新版时显示提醒，确认后才下载。',
+        'Check GitHub at startup and every 6 hours. Show a reminder and wait for confirmation before downloading.')));
+  const group=card(heading(text('界面热更新','Live UI updates'),badge),setting,detail,actions);
   group.classList.add('update-card');
   group.dataset.phase=phase;
   return group;

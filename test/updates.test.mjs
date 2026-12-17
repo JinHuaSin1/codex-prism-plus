@@ -65,7 +65,7 @@ test('update verification binds signature to project, trusted key, version and e
   assert.throws(()=>verify(' '.repeat(LIMIT+1)),/limit/);
   assert.ok(compileRuntimeBundle(undefined,ui).script.includes(next));
 });
-test('only manual checks query the fixed public repository. Confirmation and the actual window are required',async t=>{
+test('manual checks query the fixed public repository. Confirmation and the actual window are required',async t=>{
   const f=fixture(t);
   await f.service.command(f.entry,{action:'install',version:next});
   await f.service.command(f.entry,{action:'unknown'});
@@ -81,6 +81,56 @@ test('only manual checks query the fixed public repository. Confirmation and the
   await f.service.apply([],()=>assert.fail());
   assert.equal(f.service.state().phase,'interrupted');
   assert.equal(f.service.ui,null);
+});
+test('automatic checks share one metadata request, honor opt-out and revalidate a delayed confirmation',async t=>{
+  const f=fixture(t);
+  let now=0,enabled=false,offline=false,changed=false;
+  const service=createUpdater({...f.args,now:()=>now,canAutoCheck:()=>enabled,request:async(url,options)=>{
+    const result=await f.args.request(url,options);
+    if(offline)throw Error('offline');
+    return changed ? Response.json({...meta(second,raw),assets:[]}) : result;
+  }});
+  await service.checkIfDue();
+  assert.equal(f.calls.length,0);
+  enabled=true;
+  await Promise.all([service.checkIfDue(),service.checkIfDue()]);
+  assert.equal(service.state().automatic,true);
+  assert.equal(service.state().available,next);
+  assert.deepEqual(f.states,['available']);
+  now+=6*60*60*1000-1;
+  await service.checkIfDue();
+  assert.equal(f.calls.length,1);
+  offline=true;
+  now++;
+  await service.checkIfDue();
+  await service.checkIfDue();
+  assert.equal(f.calls.length,2);
+  assert.deepEqual(f.states,['available']);
+  offline=false;
+  changed=true;
+  await service.command(f.entry,{action:'install',version:next});
+  assert.equal(service.state().available,second);
+  assert.equal(service.state().phase,'incompatible');
+  assert.equal(service.pending,false);
+  assert.deepEqual(f.calls,Array(3).fill('https://api.github.com/repos/'+PROJECT+'/releases/latest'));
+});
+test('rate-limited background checks can announce only a stable tag from the project release page',async t=>{
+  const root='https://github.com/'+PROJECT+'/releases/';
+  for(const [location,phase] of [[root+'tag/v'+next,'releaseOnly'],[root+'tag/v1.0.0-rc','autoFailed'],
+    ['https://invalid.example/releases/tag/v'+next,'autoFailed']]){
+    const calls=[];
+    const service=createUpdater({homeDir:home(t),request:async(url,init)=>{
+      calls.push([url,init.method,init.redirect,init.credentials]);
+      return calls.length===1 ? new Response(null,{status:429}) : Response.redirect(location,302);
+    }});
+    await service.checkIfDue();
+    assert.equal(service.state().phase,phase);
+    assert.equal(service.state().available,phase==='releaseOnly'?next:null);
+    await service.command({},{action:'install',version:next});
+    assert.equal(service.pending,false);
+    assert.deepEqual(calls,[['https://api.github.com/repos/'+PROJECT+'/releases/latest',undefined,'manual','omit'],
+      [root+'latest','HEAD','manual','omit']]);
+  }
 });
 test('atomic multi-window update survives restart, supports a single offline rollback, leaves settings intact',async t=>{
   const f=fixture(t);
