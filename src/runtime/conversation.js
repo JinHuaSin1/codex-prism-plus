@@ -6,10 +6,12 @@ function mountConversation() {
   let streaming = false, home = false, focused = false;
   let rescanId = 0, frameId = 0, last = 0, wakeUntil = 0, finishAt = 0;
   let pointer = null, lastPointer = 0, skyKey = '';
-  let holdUntil = 0, idleTimer = 0, scrolled = false, pickerOpen = false;
+  let driftTimer=0, driftFrame=0, lastGlyph=0, scrollingList=false;
+  let holdUntil = 0, idleTimer = 0, scrolled = false, inChat = false, pickerOpen = false;
+  const settle=createScrollSettle(()=>{endScroll();resume();});
   let pendingScan = false, rimDirty = true, needsPaint = false, sleeping = false;
   let away = false, typing = false, composing = false, typeTimer = 0;
-  const paused = () => pickerOpen || !!idleTimer || away || typing;
+  const paused = () => scrolled || pickerOpen || !!idleTimer || away || typing;
   function focusBudget() {
     const next = config.enabled && config.blurSaver && (doc.hidden || !doc.hasFocus());
     if (next === away) return;
@@ -19,6 +21,7 @@ function mountConversation() {
       cancelAnimationFrame(frameId); frameId=wakeUntil=0;
       rim?.cancelPendingRaf();
     } else if (!sleeping) resume();
+    syncDrift();
   }
   const host = doc.getElementById('root');
   let resting=false;
@@ -30,9 +33,9 @@ function mountConversation() {
       rim?.cancelPendingRaf();
       if (last) {cancelAnimationFrame(frameId); frameId=wakeUntil=0;}
     }
-  });
+  },()=>scrolled);
   const pacer=createFramePacer();
-  const glass = mountLiquidGlass(pacer,()=>typing);
+  const glass = mountLiquidGlass(pacer,()=>typing || scrolled);
   const feedback=mountTaskFeedback();
   const historyWindow=mountHistoryWindow(()=>{
     if(!rim || sleeping || disposed)return;
@@ -79,7 +82,35 @@ function mountConversation() {
     rim.rescanNow();
     rim.mountNewBoxes();
   }
+  // The home field keeps a slow clock of its own. Typing and sidebar
+  // traversal may cancel the full scene without cancelling the next glyph.
+  function canDrift(){
+    return home && glyphs && glyphs.mode!=='none' && !disposed && !sleeping && !doc.hidden &&
+      !away && !scrollingList && !config.performanceMode && moving();
+  }
+  function stopDrift(){
+    clearTimeout(driftTimer);
+    cancelAnimationFrame(driftFrame);
+    driftTimer=driftFrame=0;
+  }
+  function syncDrift(){
+    if(!canDrift())return stopDrift();
+    if(driftTimer || driftFrame)return;
+    const delay=glyphs.mode==='2d'?200:resting?160:100;
+    driftTimer=setTimeout(()=>{
+      driftTimer=0;
+      if(!canDrift())return;
+      if(frameId)return syncDrift();
+      driftFrame=requestAnimationFrame(now=>{
+        driftFrame=0;
+        if(!canDrift())return;
+        if(!frameId && now-lastGlyph>=delay-1 && glyphs.needsDraw(now,false))paintGlyphs(now,false);
+        syncDrift();
+      });
+    },delay);
+  }
   function releaseSky() {
+    stopDrift();lastGlyph=0;
     cancelAnimationFrame(frameId);
     frameId = 0;
     sky?.dispose();
@@ -127,55 +158,83 @@ function mountConversation() {
       gridKey = w + '/' + h;
     } else if (!field && glyphs) {
       glyphs.dispose();
+      lastGlyph=0;
       glyphs = gridKey = waves = pointer = null;
       layer.querySelector('.cp-runes')?.remove();
     }
     glyphs?.invalidate();
+    syncDrift();
     wake();
   }
 
   // Input must not start a WebGL burst. Only defer decorative work. Native
   // events, IME composition, scroll position and the caret stay synchronous.
-  function hold(ms) {
-    holdUntil=Math.max(holdUntil,performance.now()+ms);
-    if (idleTimer) return;
+  function suspendPaint() {
     if (frameId && !last) needsPaint=true;
     cancelAnimationFrame(frameId); frameId=0; wakeUntil=0;
     rim?.cancelPendingRaf();
     glass.suspend();
+  }
+  function hold(ms) {
+    holdUntil=Math.max(holdUntil,performance.now()+ms);
+    if (idleTimer) return;
+    suspendPaint();
     idleTimer=setTimeout(resume,ms);
   }
   function endScroll(){
-    composer?.removeAttribute('data-cp-scrolling');
-    if(scrolled) paper.scrolling(false);
+    if(!scrolled)return;
+    settle.cancel();
     scrolled=false;
+    scrollingList=false;
+    syncDrift();
+    if(inChat){
+      inChat=false;
+      composer?.removeAttribute('data-cp-scrolling');
+      rim?.invalidateGeometry();
+    }
+    controls.scrollHold(false);
+    mascot.scrollHold(false);
+    paper.scrolling(false);
+    if(!disposed && !sleeping && !typing)glass.flush();
   }
   function resume() {
     clearTimeout(idleTimer); idleTimer=0;
     if(disposed) return;
     const remaining=holdUntil-performance.now();
     if(remaining>1){idleTimer=setTimeout(resume,remaining);return;}
-    if(scrolled) {
-      endScroll();
-      // A scroll changes pointer hit boxes. Only real DOM or size changes need a shell scan.
-      rim?.invalidateGeometry();
-    }
-    if(pickerOpen || away || typing) return;
+    if(paused()) return;
     if(pendingScan) scheduleScan();
     else if(rimDirty) syncRim();
     if(needsPaint) wake();
   }
-  function scroll(ev) {
-    const node=ev.target;
-    if(!composer || !pane || !config.enabled || (config.performanceMode && !config.freezeOnScroll) || composer.contains(node) ||
-        (node!==doc && !pane.contains(node) && !node.contains?.(pane))) return;
+  function beginScroll(chat,hover=false){
+    if(!hover && !scrollingList){
+      scrollingList=true;
+      stopDrift();
+    }
     if(!scrolled) {
       scrolled=true;
+      suspendPaint();
+      controls.scrollHold(true);
+      mascot.scrollHold(config.adaptiveFps);
       paper.scrolling(true);
-      readingClock.touch();
+    }
+    if(chat && !inChat){
+      inChat=true;
       composer.setAttribute('data-cp-scrolling','');
     }
-    hold(145);
+    settle.extend();
+  }
+  function scroll(ev) {
+    if(!config.enabled || disposed || sleeping || doc.hidden || (config.performanceMode && !config.freezeOnScroll))return;
+    const node=ev.target;
+    if(!node?.nodeType)return;
+    if(ev.type==='wheel' && (ev.ctrlKey || (!ev.deltaX && !ev.deltaY) ||
+        node.closest?.(menuSurface+',[role="dialog"]')))return;
+    if(node.closest?.(sidebarSurface))return beginScroll(false);
+    if(!composer || !pane || composer.contains(node) ||
+       (node!==doc && !pane.contains(node) && !node.contains?.(pane)))return;
+    beginScroll(true);
   }
   function wake(duration = 0) {
     if (!layer || doc.hidden || disposed || config.performanceMode) return;
@@ -202,24 +261,44 @@ function mountConversation() {
       reach: (home ? .8 : .64) + lift, strength: (home ? .96 : .69) + lift,
       prism: .42 + lift, surge: finishAt ? complete*.58 : 0, speed: streaming ? 1.45 : .85,
     });
-    if (glyphs) {
-      if (still && waves.active()) waves.advance(.05, 12);
-      else waves.advance(Math.min(.05,dt/1000),12);
-      const strength = still ? 0 : Math.max(0,1-(now-lastPointer)/720);
-      glyphs.draw(now, {
-        dark, conv:!home, da:1, ink: dark ? [144,154,177] : [97,115,137],
-        wave:dark ? [198,219,242] : [55,112,196], fontFamily:'Consolas, monospace',
-        alphaScale:home ? .88 : .38, nebulaLiftScale:home ? 1 : .44,
-        auraLiftScale:.8, prismStrength:intensity, ambientIntensity:intensity, spectrum:spectrumKey,
-        aura: pointer && strength ? { ...pointer, active:true, strength:strength*intensity, radius:198 } : null,
-        auraPhase:now*.0006,
-      }, still);
-    }
+    if (glyphs) paintGlyphs(now,still && !canDrift());
     if (!still) wake();
   }
+  function paintGlyphs(now,still){
+    const dark=mode()==='dark',intensity=config.intensity/100;
+    const dt=Math.min(.05,Math.max(0,now-lastGlyph)/1000);
+    lastGlyph=now;
+    waves.advance(still && waves.active() ? .05 : dt,12);
+    const strength=still?0:Math.max(0,1-(now-lastPointer)/720);
+    glyphs.draw(now, {
+      dark, conv:!home, da:1, ink: dark ? [144,154,177] : [97,115,137],
+      wave:dark ? [198,219,242] : [55,112,196], fontFamily:'Consolas, monospace',
+      alphaScale:home ? .88 : .38, nebulaLiftScale:home ? 1 : .44,
+      auraLiftScale:.8, prismStrength:intensity, ambientIntensity:intensity, spectrum:spectrum(),
+      aura: pointer && strength ? { ...pointer, active:true, strength:strength*intensity, radius:198 } : null,
+      auraPhase:now*.0006,
+    },still);
+  }
+  let overNav=false, navY=0, navAt=0;
   function onPointer(ev) {
-    if (!moving() || !pane || !config.enabled || paused() || config.performanceMode || doc.hidden) return;
+    if (!pane || !config.enabled || sleeping || doc.hidden) return;
     const press = ev.type === 'pointerdown';
+    if(!press && ev.target.closest?.(sidebarSurface)){
+      const now=performance.now(), distance=Math.abs(ev.clientY-navY);
+      if(!overNav){
+        rim?.onPointerMove(ev);
+        glass.resetLight();
+        overNav=true;
+      }else if(config.adaptiveFps && !ev.buttons && now-navAt<130 && distance>=24){
+        beginScroll(false,true);
+      }
+      if(!navAt || now-navAt>=130 || distance>=24){
+        navAt=now;navY=ev.clientY;
+      }
+      return;
+    }
+    overNav=false;navAt=0;
+    if (!moving() || paused() || config.performanceMode) return;
     // A portal can sit directly over the editor. Skip backdrop hit testing
     // and painting while traversing its trigger, slider or menu items.
     if (!press) {
@@ -291,8 +370,20 @@ function mountConversation() {
     if (disposed || !config.enabled) return;
     let count = 0;
     for (const change of changes) {
+      // Virtualized navigation rows never contain a conversation surface.
+      if (change.target.closest?.(sidebarSurface)) continue;
+      // One reconciliation after a burst of recycled turns. Don't walk each
+      // newly added subtree for markers that cannot be painted mid-scroll.
+      if(scrolled && change.type==='childList' && composer?.isConnected &&
+          change.target.closest?.('[data-app-action-timeline-scroll]') &&
+          !composer.contains(change.target) && !change.target.closest('[data-thread-scroll-footer]')){
+        pendingScan=rimDirty=true;
+        if(config.longChat && !change.target.closest('[data-turn-transcript]'))historyWindow.dirty();
+        continue;
+      }
       if (change.type === 'attributes') {
         if(change.attributeName==='data-app-shell-active-page'){
+          endScroll();
           historyWindow.dirty();
           dock?.schedulePosition();
         }
@@ -333,6 +424,9 @@ function mountConversation() {
   observe();
   listen(doc,'pointermove',onPointer,{passive:true});
   listen(doc,'pointerdown', ev => {
+    if(scrolled && (ev.target.closest?.(sidebarSurface) || composer?.contains(ev.target))){
+      endScroll();resume();
+    }
     if(ev.target.closest?.(menuTarget)) { hold(260);return; }
     onPointer(ev);
     const button = ev.target.closest('button');
@@ -350,7 +444,7 @@ function mountConversation() {
     clearTimeout(typeTimer); typeTimer=0;
     composing=typing=false;
     paper.typing(false);
-    if (!disposed && !sleeping) { glass.flush(); resume(); }
+    if (!disposed && !sleeping && !scrolled) { glass.flush(); resume(); }
   }
   function prioritize(ev) {
     if (!composer?.contains(ev.target)) return;
@@ -370,7 +464,7 @@ function mountConversation() {
     listen(doc,name,prioritize,{capture:true,passive:true});
   listen(doc,'focusout',ev=>{ if (typing && composer?.contains(ev.target)) endTyping(); });
   listen(win,'blur',endTyping);
-  listen(doc,'scroll',scroll,{capture:true,passive:true});
+  for(const type of ['wheel','scroll'])listen(win,type,scroll,{capture:true,passive:true});
   listen(win,'resize',scheduleScan);
   listen(win,'blur',focusBudget);
   listen(win,'focus',()=>{focusBudget();scheduleScan();});
@@ -404,8 +498,8 @@ function mountConversation() {
   listen(doc,'visibilitychange',()=>{
     focusBudget();
     if(sleeping || config.deepSleep)refresh();
-    else if(doc.hidden){cancelAnimationFrame(frameId);frameId=wakeUntil=0;feedback.suspend();}
-    else scheduleScan();
+    else if(doc.hidden){stopDrift();cancelAnimationFrame(frameId);frameId=wakeUntil=0;feedback.suspend();}
+    else {syncDrift();scheduleScan();}
   });
   return {
     apply:refresh, preview:feedback.preview,

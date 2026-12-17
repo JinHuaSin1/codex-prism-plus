@@ -15,6 +15,7 @@ import {stopDaemonAndWait,WINDOW_STATUS} from '../src/daemon/daemon.mjs';
 import {buildVbsRunner} from '../src/platform/win-launcher.mjs';
 import {CdpSession,listEligiblePages} from '../src/cdp/transport.mjs';
 import {verifyLoopbackEndpoint} from '../src/platform/codex-env.mjs';
+import {probeCodexCompat} from '../src/tools/probe-codex-compat.mjs';
 
 const keys=generateKeyPairSync('ec',{namedCurve:'P-256'});
 const verify=(raw,v)=>verifyPackage(raw,v,keys.publicKey);
@@ -150,6 +151,51 @@ test('offline, missing release, throttling, malformed source and stale offers ar
   assert.equal(s.state().phase,'expired');
   assert.equal(f.calls.length,1);
 });
+test('a manual update tolerates one transient gateway failure within the original deadline',async t=>{
+  const calls=[];
+  const request=async(url,init)=>{
+    calls.push({url,signal:init.signal});
+    if(calls.length%2) return new Response(null,{status:url.endsWith('/latest')?502:504});
+    return url.endsWith('/latest') ? Response.json(meta(next,raw)) : new Response(raw);
+  };
+  const s=createUpdater({homeDir:home(t),verify,request});
+  const entry={};
+  await s.command(entry,{action:'check'});
+  assert.equal(s.state().phase,'available');
+  assert.equal(calls.length,2);
+  await s.command(entry,{action:'install',version:next});
+  assert.equal(s.pending,true);
+  assert.equal(calls.length,4);
+  for(const i of [0,2]){
+    assert.equal(calls[i].url,calls[i+1].url);
+    assert.equal(calls[i].signal,calls[i+1].signal);
+  }
+  let count=0;
+  await assert.rejects(latest(async()=>{count++;return new Response(null,{status:503})}),/download/);
+  assert.equal(count,2);
+  count=0;
+  await assert.rejects(latest(async()=>{count++;return new Response(null,{status:503,headers:{'retry-after':'5'}})}),/download/);
+  assert.equal(count,1);
+});
+test('manual checks distinguish a newer local UI, timeouts and access refusals',async t=>{
+  const entry={};
+  for(const [request,status] of [
+    [async()=>{throw new DOMException('Aborted','TimeoutError')},'timeout'],
+    [async()=>new Response(null,{status:403}),'denied'],
+    [async()=>new Response(null,{status:403,headers:{'x-ratelimit-remaining':'0'}}),'rate'],
+  ]){
+    let count=0;
+    const s=createUpdater({homeDir:home(t),request:()=>{count++;return request()}});
+    await s.command(entry,{action:'check'});
+    assert.equal(s.state().phase,status);assert.equal(count,1);
+    assert.equal(s.state().current,BASE_VERSION);
+  }
+  const old=fixture(t,'0.0.1');
+  await old.service.command(old.entry,{action:'check'});
+  assert.equal(old.service.state().published,'0.0.1');
+  assert.equal(old.service.state().base,BASE_VERSION);
+  assert.equal(old.service.state().available,null);
+});
 test('GitHub release requests reject draft builds, cross-origin redirect chains and truncated payloads',async()=>{
   const m=meta(next,raw);
   await assert.rejects(latest(async()=>Response.json({...m,prerelease:true})),/incompatible/);
@@ -182,6 +228,26 @@ test('loopback fetches reject redirects, sockets reject unrelated routes, Chines
   assert.throws(()=>new CdpSession('ws://127.0.0.1:45001/unrelated',45001));
   const command=buildVbsRunner('"测试 目录"');
   assert.equal(command.readUInt16LE(0),0xfeff);assert.match(command.toString('utf16le'),/测试 目录/);
+});
+test('layout diagnostics include detached windows and tolerate a closing window',async t=>{
+  const pages=['A','B','C'].map((id,i)=>({type:'page',id,title:'private',
+    url:i?'app://-/detached-window.html':'app://-/index.html',
+    webSocketDebuggerUrl:'ws://127.0.0.1:45001/devtools/page/'+id}));
+  t.mock.method(globalThis,'fetch',async()=>Response.json(pages));
+  t.mock.method(CdpSession.prototype,'connect',async()=>{});
+  t.mock.method(CdpSession.prototype,'evaluate',async function(){
+    if(this.wsUrl.endsWith('C'))throw Error('private');
+    const detached=this.wsUrl.endsWith('B');
+    return {required:{composerEditable:1,appShellSurface:+!detached,appMenuBar:+!detached},
+      layout:{issues:detached?['sidebarBlur']:[]}};
+  });
+  const result=await probeCodexCompat({port:45001});
+  assert.equal(result.ok,false);
+  assert.equal(result.pageId,'A');
+  assert.deepEqual(result.windows.map(w=>w.ok),[true,false,false]);
+  assert.deepEqual(result.windows[1].missingRequired,[]);
+  assert.deepEqual(result.windows[1].layout.issues,['sidebarBlur']);
+  assert.doesNotMatch(JSON.stringify(result),/private|ws:\/\//);
 });
 test('native theme export uses all four actual surface, ink and accent colors',()=>{
   const palettes=vm.runInNewContext(files['native-theme.js']+'\nnativePalettes');

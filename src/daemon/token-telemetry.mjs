@@ -254,6 +254,8 @@ function applyParsedLine(state, obj) {
       state.turns += 1;
       state.turnCalls = 0;
       state.turnTools = 0;
+      state.speedTokPerSec = null;
+      state.ttftSec = null;
       if (ts > 0) {
         state.reqStartMs = ts;
         state.firstOutputMs = 0;
@@ -368,7 +370,9 @@ export function buildSnapshot(state, globalRateLimits = null, now = Date.now()) 
   const usedPercent = contextWindow > 0 && contextTokens > 0
     ? Math.min(100, Math.round((contextTokens / contextWindow) * 1000) / 10)
     : 0;
-  const cacheLastPct = last && last.inputTokens > 0
+  // Keep the prior context size while waiting for the first usage of a new turn.
+  const pendingUsage = state?.turns > 0 && state.turnCalls === 0;
+  const cacheLastPct = !pendingUsage && last && last.inputTokens > 0
     ? Math.round((last.cachedInputTokens / last.inputTokens) * 1000) / 10
     : null;
   const cacheAvgPct = total && total.inputTokens > 0
@@ -545,20 +549,23 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
     return '';
   }
 
-  function resolveFile({ threadId = '', title = '', isHome = false } = {}, { forceScan = false } = {}) {
+  function resolveFile({ threadId = '', title = '', isHome = false } = {}, { forceScan = false, requireMatch = false } = {}) {
+    if (isHome || (requireMatch && !threadId && !title)) return '';
     scanRecentSessionFiles(forceScan);
     const cleanId = typeof threadId === 'string' && THREAD_ID_RE.test(threadId.trim()) ? threadId.trim().toLowerCase() : '';
     if (cleanId) {
       const cached = threadPathMap.get(cleanId);
       if (cached && fs.existsSync(cached)) return cached;
-      if (!forceScan) {
+      if (!forceScan && !requireMatch) {
         scanRecentSessionFiles(true);
         const hit = threadPathMap.get(cleanId);
         if (hit && fs.existsSync(hit)) return hit;
       }
     }
 
-    if (!isHome && title) {
+    // A window with an explicit ID must never borrow a different thread's log.
+    if (requireMatch && threadId) return '';
+    if (title) {
       const matchedId = lookupThreadIdByTitle(title);
       if (matchedId) {
         const cached = threadPathMap.get(matchedId);
@@ -571,7 +578,7 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
       }
     }
 
-    if (!isHome) {
+    if (!requireMatch) {
       const newest = recentFiles[0];
       if (newest && Date.now() - newest.mtimeMs <= RECENT_FALLBACK_MS) {
         return newest.path;
@@ -647,6 +654,11 @@ export function createTokenTelemetryReader({ homeDir = os.homedir(), codexDir = 
   function read(ctx = {}, opts = {}) {
     const filePath = resolveFile(ctx, opts);
     const state = filePath ? parseFileIncremental(filePath) : null;
+    // Both IDs of a continuation file resolve to the same cached state.
+    // Label just this snapshot with the requested ID for renderer matching.
+    if (state && typeof ctx.threadId === 'string' && threadPathMap.get(ctx.threadId.toLowerCase()) === filePath) {
+      return buildSnapshot({ ...state, threadId: ctx.threadId }, null);
+    }
     return buildSnapshot(state, null);
   }
 

@@ -1,9 +1,113 @@
 /* Codex Prism · GPL-3.0-only
  * Inline composer token telemetry pill & interactive 3D glass test-tube popover.
- * Purely passive display fed by local rollout token metrics from the Prism daemon. */
+ * Passive display of in-window usage reports and local Prism rollout metrics. */
+
+// One stream per visible conversation. Both sources report inclusive totals.
+// Only the rollout knows tool counts, model details, TTFT and task timing.
+function createTokenStream() {
+  let log = null, live = null, clock = null, turn = '', previousTurn = '';
+  let turnStartTotal = null, revision = 0;
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  const percent = (part, total) => total ? Math.min(100, Math.round(part / total * 1000) / 10) : null;
+  const totalOf = s => s?.totalUsage?.totalTokens || 0;
+
+  function usage(raw) {
+    if (!raw || !count(raw.inputTokens)) return null;
+    const { inputTokens, cachedInputTokens, outputTokens = 0, reasoningOutputTokens = 0 } = raw;
+    const totalTokens = raw.totalTokens ?? inputTokens + outputTokens;
+    if (!count(cachedInputTokens) || cachedInputTokens > inputTokens || !count(outputTokens) ||
+        !count(reasoningOutputTokens) || reasoningOutputTokens > outputTokens ||
+        !count(totalTokens) || totalTokens < inputTokens + outputTokens) return null;
+    return { inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens, totalTokens };
+  }
+
+  function snapshot() {
+    if (!log && !live) return null;
+    const result = { ...log, _key: ++revision };
+    if (live) {
+      const { threadId, lastUsage, totalUsage, speedTokPerSec } = live;
+      const contextWindow = live.contextWindow || log?.contextWindow || 0;
+      const contextTokens = lastUsage?.totalTokens || log?.contextTokens || 0;
+      const usedPercent = percent(contextTokens, contextWindow) || 0;
+      const parts = log?.breakdown;
+      // Keep the rollout's estimated proportions until its next token_count.
+      const scale = parts && log.contextTokens ? contextTokens / log.contextTokens : 0;
+      const system = scale ? Math.round(parts.system * scale) : 0;
+      const messages = scale ? Math.min(contextTokens - system, Math.round(parts.messages * scale)) : 0;
+      Object.assign(result, {
+        hasSession: true, threadId, totalUsage, lastUsage, contextTokens, contextWindow, usedPercent,
+        remainingPercent: Math.round((100 - usedPercent) * 10) / 10,
+        breakdown: { system, messages, tools: scale ? contextTokens - system - messages : 0 },
+        cacheLastPct: lastUsage && percent(lastUsage.cachedInputTokens, lastUsage.inputTokens),
+        cacheAvgPct: percent(totalUsage.cachedInputTokens, totalUsage.inputTokens),
+        speedTokPerSec: speedTokPerSec ?? (totalOf(log) === totalOf(live) ? log?.speedTokPerSec : null),
+      });
+    }
+    // Live usage can advance before the rollout has timing for this turn.
+    if (turnStartTotal !== null) {
+      if (totalOf(log) <= turnStartTotal) result.ttftSec = null;
+      if (totalOf(result) <= turnStartTotal) result.cacheLastPct = result.speedTokPerSec = null;
+    }
+    return result;
+  }
+
+  function receive(next) {
+    if (log && next.updatedAt && next.updatedAt < log.updatedAt) return;
+    if (totalOf(next) < totalOf(log)) {
+      // A continuation may already contain new tools but no token_count.
+      // Keep the last counters and take only newer task metadata.
+      if (!(next.updatedAt > log.updatedAt)) return;
+      const { turns, turnSteps, totalSteps, calls, turnCalls, activeTaskStartedAt, updatedAt } = next;
+      log = { ...log, turns, turnSteps, totalSteps, calls, turnCalls, activeTaskStartedAt, updatedAt };
+    } else log = next;
+    // A lagging rollout can still supply newer step counts. Hand usage back
+    // to it only when its cumulative total overtakes the event stream.
+    if (totalOf(log) > totalOf(live)) live = null;
+    return snapshot();
+  }
+
+  function notify(method, params, now) {
+    const key = params.turnId || params.turn?.id;
+    const started = method === 'turn/started';
+    if (key === previousTurn || (started && key === turn)) return;
+    const raw = params.tokenUsage;
+    const totalUsage = usage(raw?.total);
+    const lastUsage = usage(raw?.last);
+    const latest = live || log;
+    if (!started && (!totalUsage || (raw.last != null && !lastUsage) ||
+        (turnStartTotal !== null && totalUsage.totalTokens <= turnStartTotal) ||
+        totalUsage.totalTokens < totalOf(latest) || totalUsage.totalTokens < (lastUsage?.totalTokens || 0) ||
+        totalUsage.outputTokens < (latest?.totalUsage?.outputTokens || 0))) return;
+    if (turn !== key) {
+      previousTurn = turn;
+      turn = key;
+      clock = null;
+    }
+    if (started) {
+      turnStartTotal = totalOf(latest);
+      return snapshot();
+    }
+
+    // Repeated cache reports do not restart the clock. Very short bursts
+    // during reconnect are unsuitable for an output rate estimate.
+    const output = totalUsage.outputTokens;
+    if (!clock || output !== clock.output) {
+      const elapsed = clock && now - clock.at;
+      const rate = elapsed >= 250 ? (output - clock.output) * 1000 / elapsed : null;
+      clock = { output, at: now, speed: rate > 0 ? Math.round(rate * 10) / 10 : null };
+    }
+    live = {
+      threadId: params.threadId, totalUsage, lastUsage, speedTokPerSec: clock.speed,
+      contextWindow: count(raw.modelContextWindow) && raw.modelContextWindow > 0 ? raw.modelContextWindow : latest?.contextWindow || 0,
+    };
+    return snapshot();
+  }
+  return { receive, notify };
+}
+
 function mountTokenStats() {
   let box = null, activePane = null, footer = null, pill = null, popover = null;
-  let open = false, data = null, lastCtxKey = '', lastRenderKey = '';
+  let open = false, data = null, lastRenderKey = '';
   let resizeObs = null, posFrame = 0, copyTimer = 0;
   let copied = false;
 
@@ -40,36 +144,131 @@ function mountTokenStats() {
     return 'normal';
   }
 
-  function readActiveContext() {
+  const selected = ':is([data-app-action-sidebar-thread-selected="true"],[aria-current="page"])' +
+    ':is([data-app-action-sidebar-thread-id],[data-sidebar-archive-thread-id])';
+  const validId = id => typeof id === 'string' && /^[\w-]{1,100}$/.test(id);
+  const detached = location.pathname === '/detached-window.html';
+  let context = null, contextId = 0, stream = createTokenStream();
+  let renderFrame = 0;
+  const identity = new MutationObserver(changes => {
+    if (!context || disposed || !box?.isConnected) return;
+    if ((context.node && !context.node.isConnected) || changes.some(({ target, attributeName }) =>
+      target === context.node || target.matches(selected) || attributeName === 'data-app-shell-active-page' ||
+      attributeName?.startsWith('data-response-') || (!context.node && attributeName === 'aria-current')))
+      reportContext();
+  });
+
+  function readActiveContext(notification) {
     const scope = (activePane?.isConnected ? activePane : null) ||
-      box?.closest('[data-app-shell-main-surface],main') ||
-      doc.querySelector('[data-app-shell-main-pane]') || doc;
-    const nodes = scope.querySelectorAll('[data-response-update-thread],[data-response-annotation-conversation]');
-    let threadId = '';
-    for (let i = nodes.length - 1; i >= 0; i--) {
-      const n = nodes[i];
-      if (inactiveSurface(n)) continue;
-      threadId = n.getAttribute('data-response-update-thread') || n.getAttribute('data-response-annotation-conversation') || '';
-      if (threadId) break;
+      box.closest('[data-app-shell-main-surface],main,[data-app-shell-main-pane]') || box.parentElement;
+    const frame = box.closest('[data-app-shell-frame]') || doc.getElementById('root');
+    const inThread = detached || box.closest('[data-composer-placement="thread"],[data-thread-find-composer],[data-thread-scroll-footer]');
+    const visible = node => node?.isConnected && !inactiveSurface(node);
+    let node = null, threadId = '', hostId = '', turnKey = '';
+    const active = visible(box);
+    if (active) {
+      if (inThread && !detached) {
+        node = [...frame.querySelectorAll(selected)].find(visible);
+        hostId = node?.dataset.appActionSidebarThreadHostId || '';
+        threadId = node?.dataset.appActionSidebarThreadId || node?.dataset.sidebarArchiveThreadId || '';
+      }
+      if (!threadId) {
+        const markers = scope.querySelectorAll('[data-response-update-thread],[data-response-annotation-conversation]');
+        node = [...markers].findLast(visible);
+        threadId = node?.dataset.responseUpdateThread || node?.dataset.responseAnnotationConversation || '';
+      }
+      if (!threadId && detached) threadId = new URLSearchParams(location.search).get('threadId') || '';
+      // A detached or virtualized view can identify only the turn. Never
+      // infer ownership from whichever window happened to send the last event.
+      if (!threadId && inThread) {
+        const bound = context?.turnKey && visible(context.node) && scope.contains(context.node) &&
+          context.node.dataset.contentSearchTurnKey === context.turnKey;
+        const key = notification && (notification.params.turnId || notification.params.turn?.id);
+        if (bound) ({ node, threadId, hostId, turnKey } = context);
+        if (key && key !== turnKey && (!bound || (threadId === notification.params.threadId &&
+            (!hostId || hostId === notification.hostId)))) {
+          const marker = scope.querySelector('[data-content-search-turn-key="' + key + '"]');
+          if (visible(marker)) {
+            node = marker;
+            turnKey = key;
+            threadId = notification.params.threadId;
+            hostId = notification.hostId || '';
+          }
+        }
+      }
     }
-    const isHome = !box || !box.closest('[data-composer-placement="thread"],[data-thread-find-composer],[data-thread-scroll-footer]');
-    if (!threadId && !isHome) {
-      const selRow = doc.querySelector('[data-sidebar-navigation-root] .sidebar-item:is([data-app-action-sidebar-thread-selected="true"],[aria-current="page"])[data-sidebar-archive-thread-id]');
-      const sid = selRow?.getAttribute('data-sidebar-archive-thread-id') || '';
-      if (/^[0-9a-f-]{8,64}$/i.test(sid)) threadId = sid;
+    const colon = threadId.lastIndexOf(':');
+    if (colon >= 0) {
+      hostId ||= threadId.slice(0, colon);
+      threadId = threadId.slice(colon + 1);
     }
-    const title = (doc.title || '').trim().slice(0, 140);
-    return { threadId, title, isHome: Boolean(isHome && !threadId) };
+    if (!validId(threadId)) { threadId = turnKey = ''; node = null; }
+    const isHome = !active || (!inThread && !threadId);
+    const title = isHome || threadId ? '' : (doc.title || '').trim().slice(0, 140);
+    return { threadId, hostId, title, isHome, node, turnKey, frame, box };
   }
 
-  function reportContext(force = false) {
-    if (disposed || !config.enabled || !config.tokenStats) return;
-    const ctx = readActiveContext();
-    const key = [ctx.threadId, ctx.isHome ? 1 : 0, ctx.title].join('|');
-    if (!force && key === lastCtxKey) return;
-    lastCtxKey = key;
-    sendHost({ type: 'telemetryContext', ...ctx });
+  function reportContext(force = false, notification = null) {
+    if (disposed || !config.enabled || !config.tokenStats || !box?.isConnected) return;
+    const next = readActiveContext(notification);
+    const { threadId, hostId, title, isHome, node, frame } = next;
+    const changed = !context || threadId !== context.threadId || hostId !== context.hostId ||
+      isHome !== context.isHome || title !== context.title || (!threadId && box !== context.box);
+    if (frame !== context?.frame || node !== context?.node) {
+      identity.disconnect();
+      identity.observe(frame, { subtree: true, attributes: true, attributeFilter: [
+        'data-app-action-sidebar-thread-id', 'data-app-action-sidebar-thread-selected',
+        'data-app-action-sidebar-thread-host-id', 'data-sidebar-archive-thread-id', 'aria-current',
+        'data-response-update-thread', 'data-response-annotation-conversation',
+        'data-content-search-turn-key', 'data-app-shell-active-page',
+      ] });
+      if (node?.parentElement && node.parentElement !== frame) identity.observe(node.parentElement, { childList: true });
+    }
+    context = next;
+    if (!changed && !force) return;
+    if (changed) {
+      contextId++;
+      stream = createTokenStream();
+      data = null;
+      lastRenderKey = '';
+      clearTimeout(copyTimer);
+      copied = false;
+      renderPill();
+      if (open) renderPopover();
+      effects?.telemetryChanged?.();
+    }
+    sendHost({ type: 'telemetryContext', contextId, threadId, title, isHome });
   }
+
+  function publish(next) {
+    if (next === undefined) return;
+    data = next;
+    if (renderFrame) return;
+    renderFrame = requestAnimationFrame(() => {
+      renderFrame = 0;
+      if (disposed || !box?.isConnected || !config.enabled || !config.tokenStats) return;
+      renderPill();
+      if (open) renderPopover();
+      effects?.telemetryChanged?.();
+    });
+  }
+
+  listen(win, 'message', event => {
+    const msg = event.data;
+    if (msg?.type !== 'mcp-notification' || !['thread/tokenUsage/updated', 'turn/started'].includes(msg.method)) return;
+    if (event.source !== win || event.origin !== win.location.origin || doc.hidden || disposed ||
+        !config.enabled || !config.tokenStats || !box?.isConnected || inactiveSurface(box)) return;
+    const params = msg.params;
+    const key = params?.turnId || params?.turn?.id;
+    if (!validId(params?.threadId) || !validId(key) ||
+        (msg.hostId != null && (typeof msg.hostId !== 'string' || msg.hostId.length > 256))) return;
+    // A stable selected row needs no scan of the transcript on each report.
+    if (!context?.node?.isConnected || context.turnKey || inactiveSurface(context.node) ||
+        !context.node.matches(selected)) reportContext(false, msg);
+    if (context.turnKey && context.turnKey !== key && msg.method !== 'turn/started') return;
+    if (context.isHome || context.threadId !== params.threadId || (context.hostId && context.hostId !== msg.hostId)) return;
+    publish(stream.notify(msg.method, params, performance.now()));
+  });
 
   function makeSvgRing(size, r, strokeW, pct, cls) {
     const svg = doc.createElementNS(NS, 'svg');
@@ -323,7 +522,7 @@ function mountTokenStats() {
       el('span', 'cp-tp-hero-cap', capText)));
 
     // Model row
-    const modelName = s.model || text('未检测到活跃会话', 'No active session');
+    const modelName = s.model || (s.hasSession ? 'Codex' : text('未检测到活跃会话', 'No active session'));
     const modelRow = el('div', 'cp-tp-model-row',
       el('i', 'cp-tp-model-dot'),
       el('span', 'cp-tp-model-name', modelName));
@@ -488,7 +687,6 @@ function mountTokenStats() {
     if (!next) return closePopover();
     open = true;
     reportContext(true);
-    sendHost({ type: 'telemetryRefresh' });
     renderPill();
     renderPopover();
   }
@@ -512,54 +710,45 @@ function mountTokenStats() {
     if (open) schedulePosition();
   });
 
+  function resetContext() {
+    identity.disconnect();
+    cancelAnimationFrame(renderFrame);
+    clearTimeout(copyTimer);
+    renderFrame = copyTimer = 0;
+    copied = false;
+    data = context = null;
+    stream = createTokenStream();
+    closePopover();
+    removePill();
+  }
+
   function apply(nextBox, nextPane = null) {
     box = nextBox || null;
     activePane = nextPane || null;
-    if (!config.enabled || !config.tokenStats || !box) {
-      closePopover();
-      removePill();
-      return;
-    }
-    ensurePill();
+    if (!config.enabled || !config.tokenStats || !box) return resetContext();
+    reportContext();
     renderPill();
-    reportContext(false);
     if (open) renderPopover();
   }
 
   function receive(snapshot) {
-    if (disposed || !snapshot || typeof snapshot !== 'object') return;
-    data = snapshot;
-    if (config.enabled && config.tokenStats && box?.isConnected) {
-      renderPill();
-      if (open) renderPopover();
-    }
-    effects?.telemetryChanged?.();
+    if (disposed || !snapshot || !config.enabled || !config.tokenStats || !box?.isConnected ||
+        !context || context.isHome || (snapshot.contextId != null && snapshot.contextId !== contextId)) return;
+    // Older services have no contextId. Still reject the previous window's
+    // snapshot, including a recent-file fallback for an as yet unwritten log.
+    if (context.threadId && context.threadId !== snapshot.threadId) return;
+    if (!snapshot.hasSession || (!context.threadId && data && snapshot.threadId !== data.threadId)) return;
+    publish(stream.receive(snapshot));
   }
 
   function refreshConfig() {
-    if (!config.enabled || !config.tokenStats) {
-      closePopover();
-      removePill();
-      return;
-    }
-    if (box?.isConnected) {
-      ensurePill();
-      renderPill();
-      reportContext(true);
-      if (open) renderPopover();
-    }
+    if (!config.enabled || !config.tokenStats) return resetContext();
+    if (box?.isConnected) apply(box, activePane);
   }
 
   function destroy() {
-    clearTimeout(copyTimer);
-    copyTimer = 0;
-    closePopover();
-    removePill();
-    box = null;
-    activePane = null;
-    data = null;
-    lastCtxKey = '';
-    lastRenderKey = '';
+    box = activePane = null;
+    resetContext();
   }
 
   function getActiveTaskStart() {

@@ -30,6 +30,7 @@ import {
   writeRuntimeState,
 } from '../config/store.mjs';
 import { discoverActiveCodexEndpoint, probeCodexPackage } from '../platform/codex-env.mjs';
+import { repairShortcutIcon } from '../platform/win-launcher.mjs';
 import { activeMediaKey, selectWallpaperFile, transferWallpaper } from './wallpaper-media.mjs';
 import { createTokenTelemetryReader } from './token-telemetry.mjs';
 import { createUsageHeatmapReader } from './usage-heatmap.mjs';
@@ -108,15 +109,28 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
     writeRuntimeState(state,homeDir);
     lastState=value;stateTime=Date.now();
   }
+  // A missing capability on old services selects the portable tool in the same UI.
+  let iconRepair='ready';
   function showUpdate(entry,state,restore=false){
-    return entry.session.evaluate('window.__codexPrismUpdateState?.('+JSON.stringify(state)+','+restore+')')
+    return entry.session.evaluate('window.__codexPrismUpdateState?.('+JSON.stringify({...state,iconRepair})+','+restore+')')
       .catch(()=>{});
   }
-  const updater=createUpdater({homeDir,notify(state,restore){
+  function notify(state,restore){
     for(const entry of sessions.values()) if(entry.ready && !entry.session.closed) {
       showUpdate(entry,state,entry===restore && !!entry.reopen);
     }
-  }});
+  }
+  const updater=createUpdater({homeDir,notify});
+  async function repairIcon(){
+    if(iconRepair==='busy')return;
+    iconRepair='busy';
+    notify(updater.state());
+    try {
+      const result=await repairShortcutIcon(homeDir);
+      iconRepair=['repaired','current','custom','missing','foreign','unavailable'].includes(result)?result:'failed';
+    } catch { iconRepair='failed'; }
+    if(!stopping)notify(updater.state());
+  }
   let lastBareCheckAt = 0;
   let bareCodexRunning = false;
   let configRev = '';
@@ -128,7 +142,10 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
     if (!entry || entry.session.closed || stopping) return Promise.resolve();
     let snap;
     try {
-      snap = telemetry.read(entry.telemetryCtx || {}, { forceScan: force });
+      const ctx = entry.telemetryCtx;
+      if (!ctx || !lastCfg.enabled || !lastCfg.tokenStats) return Promise.resolve();
+      snap = telemetry.read(ctx, { forceScan: force, requireMatch: ctx.contextId != null });
+      snap.contextId = ctx.contextId;
     } catch {
       return Promise.resolve();
     }
@@ -229,10 +246,24 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
       return;
     }
     const type = String(msg?.type || '');
-    if (!entry.ready || entry.session.closed || stopping) return;
-    if (type==='uiUpdate') {
+    if (entry.session.closed || stopping) return;
+    // The renderer reports its initial thread during mount, before the first
+    // health check. Keep the identity until mount sends the first snapshot.
+    if (type === 'telemetryContext' && (entry.ready || entry.attaching)) {
+      entry.telemetryCtx = {
+        threadId: typeof msg.threadId === 'string' ? msg.threadId.slice(0, 100) : '',
+        title: typeof msg.title === 'string' ? msg.title.slice(0, 140) : '',
+        isHome: msg.isHome === true,
+        contextId: Number.isSafeInteger(msg.contextId) ? msg.contextId : undefined,
+      };
+      if (!entry.attaching) pushTelemetry(entry, true);
+      return;
+    }
+    if (!entry.ready) return;
+    if (type==='uiUpdate' || type==='repairShortcutIcon') {
       if(!stopping && !entry.attaching && !entry.session.closed && msg.access===UPDATE_ACCESS) {
-        updater.command(entry,msg).catch(()=>{});
+        if(type==='repairShortcutIcon')void repairIcon();
+        else updater.command(entry,msg).catch(()=>{});
       }
       return;
     }
@@ -243,15 +274,6 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
       pushStateToSession(entry, cfg, true).catch((err) => {
         appendLog(`Initial sync warning: ${err?.message || err}`, homeDir);
       });
-      pushTelemetry(entry, true);
-      return;
-    }
-    if (type === 'telemetryContext') {
-      entry.telemetryCtx = {
-        threadId: typeof msg.threadId === 'string' ? msg.threadId.slice(0, 64) : '',
-        title: typeof msg.title === 'string' ? msg.title.slice(0, 140) : '',
-        isHome: msg.isHome === true,
-      };
       pushTelemetry(entry, true);
       return;
     }
@@ -472,7 +494,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
           try {
             if(!entry || entry.session.closed){
               const session=new CdpSession(page.webSocketDebuggerUrl,endpoint.port);
-              entry={session,attaching:false,ready:false,pushedRevision:'',pushedMediaKey:'',bundleVersion:'',telemetryCtx:{},pushedTelemetryKey:'',pushedHeatmapKey:''};
+              entry={session,attaching:false,ready:false,pushedRevision:'',pushedMediaKey:'',bundleVersion:'',telemetryCtx:null,pushedTelemetryKey:'',pushedHeatmapKey:''};
               await session.connect();
               session.onBinding(payload=>handleBindingPayload(entry,payload));
               sessions.set(page.id,entry);

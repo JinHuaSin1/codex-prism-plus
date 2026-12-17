@@ -203,7 +203,9 @@ test('26.1212 sidebar paints once, honors optical settings and leaves other pane
   const page=await fixture(t,cfg,workspace);
   const paint=(sel='#sidebar')=>page.locator(sel).evaluate(node=>{
     const s=getComputedStyle(node);
-    return [s.backgroundColor,s.backdropFilter,s.transitionDuration,s.backgroundImage!=='none'];
+    const layer=getComputedStyle(node,'::before');
+    const paint=layer.content==='""'?layer:s;
+    return [paint.backgroundColor,paint.backdropFilter,s.transitionDuration,paint.backgroundImage!=='none'];
   });
   await page.waitForSelector('html[data-codex-prism-wallpaper="1"]');
   const glass=await paint();
@@ -346,6 +348,34 @@ test('26.1212 pinned dock picks up a replacement header after a route gap',async
   assert.equal(await page.locator('[data-cp-fixed-title],[data-codex-prism-titlebar-anchor]').count(),0);
 });
 
+test('pinned panel follows a hidden then revealed header and ignores transparent cached pages',async t=>{
+  const page=await fixture(t,{keepOpen:true,dockWidth:424,motionLevel:'off'},workspace);
+  await page.setViewportSize({width:1082,height:740});
+  const check=async()=>{
+    await page.waitForFunction(()=>document.querySelector('main header').getBoundingClientRect().right===680,null,{timeout:1800});
+    await page.locator('#root main header button').click({trial:true,timeout:1500});
+    assert.deepEqual((await page.evaluate(inspectPrismLayout)).issues,[]);
+  };
+  await page.keyboard.press('Alt+Shift+p');
+  await check();
+  for(const replace of [false,true]){
+    await page.locator('#root main header').evaluate(h=>{
+      h.hidden=true;
+    });
+    await page.waitForFunction(()=>!document.querySelector('main header[data-cp-fixed-title]'),null,{timeout:1800});
+    if(replace)await page.locator('main header').evaluate(h=>h.replaceWith(h.cloneNode(true)));
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    await page.locator('main header').evaluate(h=>h.hidden=false);
+    await check();
+  }
+  await page.locator('#root section').evaluate(n=>{
+    n.style.cssText='opacity:0;pointer-events:none';
+    n.removeAttribute('data-app-shell-active-page'); n.hidden=false;
+  });
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  await check();
+});
+
 test('26.1212 probe distinguishes layout failures from intentional opt-outs',async t=>{
   const cfg={keepOpen:true,motionLevel:'off',wallpaper:{enabled:true,scene:'aurora'}};
   const page=await fixture(t,cfg,workspace);
@@ -353,7 +383,7 @@ test('26.1212 probe distinguishes layout failures from intentional opt-outs',asy
   await page.waitForSelector('html[data-codex-prism-docked="1"] main header[data-cp-fixed-title]');
   const inspect=()=>page.evaluate(inspectPrismLayout);
   assert.deepEqual(await inspect(),{sidebar:'workspace',sidebarBlur:true,visibleTitlebars:1,issues:[]});
-  await page.addStyleTag({content:'#root #sidebar{backdrop-filter:none!important}'});
+  await page.addStyleTag({content:'#root #sidebar, #root #sidebar::before{backdrop-filter:none!important}'});
   await page.locator('#root main header').evaluate(h=>h.style.setProperty('right','0px','important'));
   assert.deepEqual((await inspect()).issues,['sidebarBlur','titlebarOverlap']);
   await page.keyboard.press('Alt+Shift+p');
@@ -697,6 +727,90 @@ async function controls(t) {
   await page.waitForSelector('[data-cp-context-panel]',{timeout:1800});
   return page;
 }
+test('one token pill follows the selected thread and detached turn without mixing windows or stale snapshots', async t => {
+  const markup = html.replace('<aside data-app-shell-left-panel-appearance></aside>',
+    '<aside><div data-app-action-sidebar-thread-id="local:one" data-app-action-sidebar-thread-selected="true"></div></aside>')
+    .replace('<div data-composer-input-layout', '<div data-composer-trailing-controls></div><div data-composer-input-layout');
+  const page = await fixture(t, { language:'zh-CN', tokenStats:true, motionLevel:'off' }, markup);
+  page.setDefaultTimeout(3000);
+  const pill = page.locator('.cp-token-pill');
+  const cache = page.locator('.cp-tp-pill-cache strong');
+  const paint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+  await page.evaluate(() => {
+    window.contexts = [];
+    window.__codexPrismHostCall = s => contexts.push(JSON.parse(s));
+    window.report = (threadId, turnId, cached, hostId = 'local', origin = location.origin, source = window) => {
+      const counts = { inputTokens:1000, cachedInputTokens:cached, outputTokens:100, totalTokens:1100 };
+      const data = { type:'mcp-notification', method:'thread/tokenUsage/updated', hostId,
+        params:{ threadId, turnId, tokenUsage:{ total:counts, last:counts, modelContextWindow:2000 } } };
+      window.dispatchEvent(new MessageEvent('message', { source, origin, data }));
+    };
+    report('other','a',500);
+    report('one','a',500,'remote');
+    report('one','a',500,'local','https://example.invalid');
+    report('one','a',500,'local',location.origin,null);
+  });
+  await paint();
+  assert.equal(await cache.count(), 0);
+  await page.evaluate(() => report('one','a',820));
+  await paint();
+  assert.equal(await cache.textContent(), '82.0%');
+  assert.equal(await page.locator('.cp-tp-pill-ctx strong').textContent(), '55%');
+  await pill.click();
+  await page.evaluate(() => window.__codexPrismTokenStats({
+    hasSession:true, threadId:'one', model:'test-model', turns:3, turnSteps:2, totalSteps:8, calls:5,
+    totalUsage:{ totalTokens:900 }, contextTokens:500, contextWindow:2000, cacheLastPct:10,
+    breakdown:{ system:100, messages:300, tools:100 },
+  }));
+  await paint();
+  assert.equal(await cache.textContent(), '82.0%');
+  assert.match(await page.locator('.cp-tp-badge').textContent(), /第 3 轮.*2\/8 步/);
+  await page.evaluate(() => { document.querySelector('aside div').dataset.appActionSidebarThreadId = 'local:two'; });
+  await paint();
+  assert.equal(await cache.count(), 0);
+  assert.equal(await page.locator('.cp-tp-hero-pct').textContent(), '0%');
+  await page.evaluate(() => {
+    window.__codexPrismTokenStats({hasSession:true,threadId:'one',totalUsage:{totalTokens:1500}});
+    report('one','a',900);
+    document.querySelector('aside div').dataset.appActionSidebarThreadSelected = 'false';
+    document.querySelector('main').insertAdjacentHTML('afterbegin','<div data-content-search-turn-key="detached"></div>');
+    report('two','detached',730);
+  });
+  await paint();
+  assert.equal(await cache.textContent(), '73.0%');
+  assert.equal(await page.evaluate(() => contexts.at(-1).threadId), 'two');
+  await page.evaluate(() => { document.querySelector('[data-content-search-turn-key]').dataset.contentSearchTurnKey = 'new'; });
+  await paint();
+  assert.equal(await cache.count(), 0);
+  assert.equal(await page.locator('.cp-usage').count(), 0);
+  await page.evaluate(() => { window.__codexPrismDispose(); report('two','new',980); });
+  assert.equal(await pill.count(), 0);
+
+  // A detached page can retain a selected row from the main window.
+  await page.evaluate(source => {
+    document.querySelector('aside div').dataset.appActionSidebarThreadSelected = 'true';
+    Function('location', source)({ protocol:'app:', host:'-', pathname:'/detached-window.html', search:'' });
+    report('two','new',500);
+    report('three','wrong',900);
+    report('two','new',900,'remote');
+  }, compileRuntimeBundle({tokenStats:true, motionLevel:'off', mascot:{enabled:false}}).script);
+  await paint();
+  assert.equal(await cache.textContent(), '50.0%');
+  await page.evaluate(() => {
+    window.dispatchEvent(new MessageEvent('message', {source:window, origin:location.origin, data:{
+      type:'mcp-notification', method:'turn/started', hostId:'local', params:{threadId:'two',turn:{id:'next'}},
+    }}));
+    report('two','new',980);
+  });
+  await paint();
+  assert.equal(await cache.count(), 0);
+  assert.equal(await page.locator('.cp-tp-pill-ctx strong').textContent(), '55%');
+  await hostPatch(page,{tokenStats:false});
+  await page.evaluate(() => report('two','next',880));
+  await paint();
+  assert.equal(await pill.count(), 0);
+});
+
 test('primary action, usage tooltip and model picker share the accent without recoloring other controls',async t=>{
   const page=await controls(t);
   const snap=()=>page.evaluate(()=>{
@@ -709,7 +823,10 @@ test('primary action, usage tooltip and model picker share the accent without re
   const one=await snap();
   assert.match(one.send,/linear-gradient/);
   assert.equal(one.send,one.slider);
-  assert.deepEqual([one.stop,one.voice,one.other,one.plain],['none','none','none','none']);
+  assert.match(one.stop,/radial-gradient/);
+  assert.deepEqual([one.voice,one.other,one.plain],['none','none','none']);
+  await hostPatch(page,{intensity:0,darkPalette:'warm',sidebarStatusGlow:false,mascot:{enabled:false}});
+  assert.equal((await snap()).stop,'none');
   assert.equal(one.tip,'cp-panel-in');
   assert.equal(one.panel,one.tip);
   assert.equal(one.progress,'79%');
@@ -844,6 +961,26 @@ test('localized context usage clears the heading and the picker animates as a si
     assert.ok((metrics.gap>=10 || metrics.below) && !metrics.overflow,JSON.stringify(metrics));
     assert.equal(metrics.items,0);
     assert.equal(metrics.layer,'none');
+  }
+});
+
+test('all dock switches explain their effect and the motion page fits a narrow dock in both languages',async t=>{
+  for(const language of ['zh-CN','en']){
+    const page=await fixture(t,{language,dockWidth:380});
+    page.setDefaultTimeout(3500);
+    await page.keyboard.press('Alt+Shift+p');
+    for(const tab of ['appearance','motion','wallpaper','mascot','system']){
+      await page.locator('[data-tab='+tab+']').click();
+      const switches=page.locator('#prism-panel [role=switch]');
+      const missing=await switches.evaluateAll(list=>list.filter(n=>!n.title || n.title!==n.getAttribute('aria-description')).map(n=>n.getAttribute('aria-label')));
+      assert.ok(await switches.count()>1,tab);
+      assert.deepEqual(missing,[],language+' '+tab+' '+missing.join(', '));
+      if(tab==='motion'){
+        assert.match(await page.locator('[data-setting=inputPriority]').getAttribute('aria-label'),/打字时暂停视频|Pause video while typing/);
+        assert.match(await page.locator('[data-setting=freezeOnScroll]').getAttribute('aria-description'),/快速划过左栏|sidebar sweeps/);
+        assert.equal(await page.locator('.dock-main').evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
+      }
+    }
   }
 });
 
@@ -1155,7 +1292,7 @@ test('the dock persists each motion switch and previews stay local',async t=>{
   await page.locator('[data-tab=motion]').click({timeout:2400});
   const controls=page.locator('[data-setting]');
   assert.deepEqual((await controls.evaluateAll(list=>list.map(b=>b.dataset.setting))).sort(),
-    ['adaptiveFps','highRefresh','longChat','deepSleep','taskFlow','taskIsland','petWorkbench','blurSaver','inputPriority','onDemand','smartVideo','freezeOnScroll'].sort());
+    ['adaptiveFps','highRefresh','longChat','deepSleep','taskFlow','taskIsland','tokenStats','homeHeatmap','petWorkbench','blurSaver','inputPriority','onDemand','smartVideo','freezeOnScroll'].sort());
   for(const key of await controls.evaluateAll(list=>list.map(b=>b.dataset.setting))){
     const control=page.locator('[data-setting="'+key+'"]');
     await control.click({timeout:2000});
@@ -1323,6 +1460,9 @@ test('Dot send follows the accent while empty, aria-disabled and ready without e
   await send.evaluate(b=>b.disabled=true);
   await hostPatch(page,{themeMode:'light',accent:'iris'});
   assert.notDeepEqual(await style(),warm);
+  assert.match(await page.locator('#stop-dot').evaluate(b=>getComputedStyle(b).backgroundImage),/radial-gradient/);
+  assert.equal(await page.locator('#stop-dot').isDisabled(),true);
+  await hostPatch(page,{themeMode:'light',accent:'iris',sidebarStatusGlow:false});
   for(const id of ['#dictation','#stop-dot'])assert.equal(await page.locator(id).evaluate(b=>getComputedStyle(b).backgroundImage),'none');
   await hostPatch(page,{enabled:false});
   assert.equal((await style())[0],'rgb(0, 177, 255)');
@@ -1696,6 +1836,45 @@ test('menu triggers and portals leave pointer optics still, then release them on
   await page.waitForTimeout(300);
   await point(regular,320);
   assert.equal(await light(),'320px');
+});
+
+test('shortcut icon card offers a standalone tool on older hosts and only sends a trusted local repair on capable hosts',async t=>{
+  const page=await fixture(t,{language:'zh-CN',dockWidth:380});
+  page.setDefaultTimeout(3000);
+  await page.setViewportSize({width:920,height:600});
+  const requests=[];
+  page.on('request',request=>requests.push(request.url()));
+  await page.evaluate(()=>{
+    window.actions=[];
+    window.__codexPrismHostCall=s=>actions.push(JSON.parse(s));
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>{window.copied=s;}}});
+  });
+  const state=iconRepair=>page.evaluate(s=>window.__codexPrismUpdateState(s),{phase:'idle',current:BASE_VERSION,iconRepair});
+  await page.keyboard.press('Alt+Shift+p');
+  await page.locator('[data-tab=system]').click();
+  await state(undefined);
+  const card=page.locator('.shortcut-card');
+  const url='https://github.com/JinHuaSin1/codex-prism-plus/releases/download/v0.3.3/Repair-Prism-Icon.cmd';
+  assert.equal(await card.getByRole('link',{name:'下载修复工具'}).getAttribute('href'),url);
+  await card.getByRole('button',{name:'复制下载链接'}).click();
+  assert.equal(await page.evaluate(()=>window.copied),url);
+  assert.deepEqual(await page.evaluate(()=>actions),[]);
+  await state('ready');
+  assert.equal(await card.locator('a').count(),0);
+  const fix=card.getByRole('button',{name:'修复图标'});
+  await fix.evaluate(b=>{b.click();b.onclick({isTrusted:true,currentTarget:b})});
+  assert.deepEqual(await page.evaluate(()=>actions),[]);
+  await fix.click();
+  const {UPDATE_ACCESS}=await import('../src/runtime/bundle-compiler.mjs');
+  assert.deepEqual(await page.evaluate(()=>actions),[{type:'repairShortcutIcon',access:UPDATE_ACCESS}]);
+  assert.equal(await card.locator('button').isDisabled(),true);
+  for(const [value,expected] of [['repaired',/已修复/],['current',/已使用/],['custom',/自定义/],['missing',/未找到/],['failed',/失败/]]){
+    await state(value);
+    assert.match(await card.getByRole('status').textContent(),expected);
+    assert.ok(await card.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  }
+  assert.equal(await fix.isEnabled(),true);
+  assert.deepEqual(requests,[]);
 });
 
 test('the System card checks only on trusted clicks, confirms updates and can roll back without a page reload',async t=>{

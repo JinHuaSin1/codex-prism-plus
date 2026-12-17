@@ -280,7 +280,10 @@ svg { flex:none; }
 .update-version {display:inline-flex;align-items:center;gap:6px;color:var(--accent);font:12px/1.5 var(--font-mono)}
 .update-version i {width:6px;height:6px;border-radius:100%;background:currentColor}
 .update-actions .chip {min-height:32px;gap:6px;flex:auto}
-.update-actions .chip:disabled {opacity:.65;cursor:wait}
+.shortcut-card {gap:9px}
+.shortcut-card .chip {min-height:32px;gap:6px}
+.shortcut-card:is([data-state="repaired"],[data-state="current"]) .chip {background:var(--accent-soft);color:var(--accent)}
+.update-actions .chip:disabled,.shortcut-card .chip:disabled {opacity:.65;cursor:wait}
 .update-card:is([data-phase="rejected"],[data-phase="recovery"],[data-phase="interrupted"]) .hint {color:var(--ink-primary)}
 @media (prefers-reduced-motion:no-preference) {
   :host([data-motion="smooth"]) .update-card:is([data-phase="checking"],[data-phase="fetching"],[data-phase="applying"]) svg,

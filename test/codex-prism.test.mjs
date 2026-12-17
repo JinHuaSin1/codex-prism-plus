@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { isEligibleCodexTarget } from '../src/cdp/target-filter.mjs';
 import { createDefaultConfig, normalizeConfig } from '../src/config/schema.mjs';
 import { clearWallpaper, readConfig, saveWallpaperBuffer, updateConfigPatch } from '../src/config/store.mjs';
@@ -170,10 +172,73 @@ test('token telemetry reader parses rollout usage incrementally and computes con
   assert.equal(snap.speedTokPerSec, 100);
   assert.equal(snap.breakdown.system + snap.breakdown.messages + snap.breakdown.tools, 50300);
 
+  fs.appendFileSync(rollout, JSON.stringify({
+    timestamp: '2026-12-15T10:00:10.000Z', type: 'event_msg', payload: { type: 'task_started' },
+  }) + '\n');
+  const pending = reader.read({ threadId: tid });
+  assert.equal(pending.totalUsage.totalTokens, snap.totalUsage.totalTokens);
+  assert.deepEqual([pending.speedTokPerSec, pending.cacheLastPct, pending.ttftSec], [null, null, null]);
+
   const norm = normalizeConfig({ tokenStats: false, tokenStyle: 'ring', tokenWarnAt: 85 });
   assert.equal(norm.tokenStats, false);
   assert.equal(norm.tokenStyle, 'ring');
   assert.equal(norm.tokenWarnAt, 85);
+});
+
+test('mcp-notification usage stays ahead of lagging rollouts without losing real turns, tool steps or timing', () => {
+  const source = fs.readFileSync(new URL('../src/runtime/token-stats.js', import.meta.url), 'utf8');
+  const stream = vm.runInNewContext(source + '\ncreateTokenStream()');
+  const threadId = '01a27da7-0665-77a3-bed2-9f2fb8bf9317';
+  const log = {
+    hasSession: true, threadId, updatedAt: 1000, model: 'test-model', contextTokens: 500, contextWindow: 2000,
+    totalUsage: { inputTokens: 800, outputTokens: 100, totalTokens: 900 },
+    breakdown: { system: 100, messages: 350, tools: 50 },
+    turns: 3, turnSteps: 2, totalSteps: 7, calls: 4, activeTaskStartedAt: 1234, ttftSec: 1.5,
+  };
+  stream.receive(log);
+  const report = (outputTokens, now, turnId = 'first') => stream.notify('thread/tokenUsage/updated', {
+    threadId, turnId, tokenUsage: {
+      total: { inputTokens: 2000, cachedInputTokens: 1500, outputTokens },
+      last: { inputTokens: 1000, cachedInputTokens: 900, outputTokens: 50 },
+    },
+  }, now);
+  assert.equal(report(150, 0).speedTokPerSec, null);
+  report(150, 1000);
+  const latest = report(234, 2000);
+  assert.equal(latest.speedTokPerSec, 42);
+  assert.equal(latest.cacheLastPct, 90);
+  assert.equal(latest.cacheAvgPct, 75);
+  assert.equal(latest.usedPercent, 52.5);
+  assert.equal(latest.breakdown.system + latest.breakdown.messages + latest.breakdown.tools, 1050);
+  const merged = stream.receive({ ...log, turnSteps: 3, totalSteps: 8 });
+  assert.equal(merged.totalUsage.totalTokens, 2234);
+  assert.equal(merged.speedTokPerSec, 42);
+  assert.equal(merged.activeTaskStartedAt, 1234);
+  assert.deepEqual([merged.turns, merged.turnSteps, merged.totalSteps, merged.calls], [3, 3, 8, 4]);
+  assert.equal(report(180, 2200), undefined);
+  const next = stream.notify('turn/started', { threadId, turn: { id: 'second' } }, 2500);
+  assert.equal(next.totalUsage.totalTokens, 2234);
+  assert.equal(next.speedTokPerSec, null);
+  assert.equal(next.cacheLastPct, null);
+  // A reconnect can replay the previous totals under the new turn ID.
+  assert.equal(report(234, 2600, 'second'), undefined);
+  assert.equal(report(250, 3000), undefined);
+  const fresh = report(255, 3100, 'second');
+  assert.equal(fresh.speedTokPerSec, null);
+  assert.equal(fresh.cacheLastPct, 90);
+  assert.equal(fresh.ttftSec, null);
+  assert.equal(stream.receive(log).ttftSec, null);
+  assert.equal(stream.notify('turn/started', { threadId, turn: { id: 'second' } }, 3300), undefined);
+  assert.equal(report(275, 4100, 'second').speedTokPerSec, 20);
+  const caughtUp = stream.receive({ ...log, turns: 4, ttftSec: 0.8, contextTokens: 300,
+    totalUsage: { totalTokens: 3000, outputTokens: 300 } });
+  assert.equal(caughtUp.ttftSec, 0.8);
+  assert.equal(caughtUp.contextTokens, 300);
+  assert.equal(caughtUp.totalUsage.totalTokens, 3000);
+  const continuation = stream.receive({ ...log, updatedAt: 3000, totalUsage: null, turnSteps: 4, totalSteps: 9 });
+  assert.equal(continuation.totalUsage.totalTokens, 3000);
+  assert.equal(continuation.turnSteps, 4);
+  assert.equal(stream.receive({ ...log, updatedAt: 2000 }), undefined);
 });
 
 test('token telemetry switches automatically to newer continuation rollout files and tracks active task start', () => {
@@ -227,6 +292,10 @@ test('token telemetry switches automatically to newer continuation rollout files
   assert.equal(nextSnap.turnSteps, 2);
   assert.equal(nextSnap.totalSteps, 3);
   assert.equal(nextSnap.cacheLastPct, 95);
+  const alias = reader.read({ threadId: seg }, { requireMatch: true });
+  assert.equal(alias.threadId, seg);
+  assert.equal(alias.totalUsage.totalTokens, 5538000);
+  assert.equal(reader.read({ threadId: 'deadbeef' }, { requireMatch: true }).hasSession, false);
 });
 
 test('usage heatmap reader aggregates daily tokens, cache and models across sessions', async t => {
@@ -318,4 +387,19 @@ test('sidebarStatusGlow normalizes color config safely and compiles vertical bar
 test('privacy and GPL-3.0 compliance gate passes cleanly', () => {
   const res = runPrivacyAndLicenseGate();
   assert.equal(res.ok, true, `Gate errors: ${res.errors.join('; ')}`);
+});
+
+test('gate CLI checks the tree even through a directory junction', t=>{
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'prism-gate-'));
+  const link=path.join(tmp,'checkout');
+  t.after(()=>{
+    if(fs.existsSync(link))fs.unlinkSync(link);
+    fs.rmdirSync(tmp);
+  });
+  fs.symlinkSync(path.resolve(import.meta.dirname,'..'),link,'junction');
+  const result=execFileSync(process.execPath,[path.join(link,'src/tools/privacy-gate.mjs')],{encoding:'utf8'});
+  assert.ok(result.trim(),'gate returned success without checking the tree');
+  const report=JSON.parse(result);
+  assert.equal(report.ok,true);
+  assert.ok(report.checkedFiles>0);
 });

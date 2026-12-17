@@ -5,7 +5,7 @@ const menuTrigger='[aria-haspopup="menu"],[aria-haspopup="listbox"],[data-select
 const menuSurface='[data-radix-popper-content-wrapper],[role="menu"],[role="listbox"],[role="tooltip"],[data-model-picker-view]';
 const menuTarget=menuTrigger+','+menuSurface+',[data-model-picker-view-toggle],[data-cp-context],.cp-token-pill,.cp-token-popover,.cp-home-heatmap,.cp-hm-tooltip';
 function mountComposerControls(onPicker) {
-  let expanded=false;
+  let expanded=false, held=false, pending=false;
   let box, meter, tip, strip, frame=0, railDirty=false;
   const traySel='[data-composer-attachments]';
   const tileSel='[class~="group/composer-attachment"],[data-composer-attachment],.composer-attachment-surface';
@@ -24,7 +24,16 @@ function mountComposerControls(onPicker) {
     }
   });
   function schedule(){
+    if(held){pending=true;return;}
     if(box && !frame && !disposed) frame=requestAnimationFrame(update);
+  }
+  function scrollHold(value){
+    held=value;
+    if(held && frame){
+      cancelAnimationFrame(frame);frame=0;pending=true;
+    }else if(!held && pending){
+      pending=false;schedule();
+    }
   }
   function unmarkTip(){
     tip?.removeAttribute('data-cp-context-panel');
@@ -190,5 +199,5 @@ function mountComposerControls(onPicker) {
     box.addEventListener('focusin',focus);
     update();
   }
-  return {apply,destroy:release};
+  return {apply,scrollHold,destroy:release};
 }

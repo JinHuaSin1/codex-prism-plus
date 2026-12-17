@@ -1,5 +1,5 @@
 Codex Prism — Optical UI, Wallpaper Studio & Pixel Companions for OpenAI Codex Desktop
-Community Fork / Derivative Modification Notice (Modified: 2026-12-15)
+Community Fork / Derivative Modification Notice (Modified: 2026-12-17)
 Upstream Port: Codex Prism (https://github.com/XiGuaOhh/codex-prism, v0.2.2 by XiGuaOhh)
 Original Upstream Work: Obsidian Prism (https://github.com/RMvdesi/obsidian-prism)
 Copyright (C) 2026 RMvdesi
@@ -12,6 +12,13 @@ This fork is an independent community modification based on `XiGuaOhh/codex-pris
 (v0.2.2) and its upstream `RMvdesi/obsidian-prism`. It is NOT an official release
 of XiGuaOhh, RMvdesi, Obsidian Prism, or OpenAI LLC. The entire derivative work
 remains licensed under the GNU General Public License v3.0 (`GPL-3.0-only`).
+
+On 2026-12-17 this fork adapted selected changes from XiGuaOhh/codex-prism
+v0.2.3 through v0.3.3 (8f3d274). These cover scrolling, sidebar glass,
+companion placement, Dock positioning and switch descriptions, Windows
+shortcut icon repair, updater diagnostics and multi-window compatibility.
+The existing token display combines in-window usage notifications with
+local rollout metrics. The fork retains its own update source and key.
 
 Modifications recorded on 2026-12-15:
   - Added local rollout token telemetry reader (`src/daemon/token-telemetry.mjs`)
@@ -53,6 +60,14 @@ Obsidian Prism (`https://github.com/RMvdesi/obsidian-prism`) adapted cleanly for
 OpenAI Codex Desktop (Windows MSIX / Electron) starting on 2026-12-14.
 
 Notice of Modification (GPL-3.0 Section 5(a)):
+  - 2026-12-15 (v0.3.2): Separated new chat character ripples
+    from video pauses and clarified switch descriptions across the Dock.
+  - 2026-12-15 (v0.3.1): Revised scroll scheduling, companion
+    animation and layout updates for the sidebar and conversation.
+  - 2026-12-15 (v0.3.0): Added a conversation usage capsule,
+    independent display controls and compatibility with earlier UI hosts.
+  - 2026-12-15 (v0.2.3): Revised sidebar rendering, companion wake placement,
+    pinned Dock tracking, update handling and layout diagnostics.
   - 2026-12-15 (v0.2.2): Updated sidebar glass, thread highlighting, optical
     effects, pinned Dock alignment and layout diagnostics for Codex 26.1212.
   - Ported and re-implemented runtime selectors, CSS variable mappings, CDP

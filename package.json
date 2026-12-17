@@ -21,6 +21,7 @@
   },
   "scripts": {
     "install:codex": "node bin/codex-prism.mjs install",
+    "icon:pack": "node src/tools/pack-icon.mjs",
     "uninstall:codex": "node bin/codex-prism.mjs uninstall",
     "launch": "node bin/codex-prism.mjs launch",
     "daemon": "node bin/codex-prism.mjs daemon",

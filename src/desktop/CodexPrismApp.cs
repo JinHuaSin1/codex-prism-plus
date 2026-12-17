@@ -1137,7 +1137,7 @@ namespace CodexPrismDesktop
                             {
                                 "LaunchCodexPrism.ps1", "LaunchCodexPrism.vbs", "StartDaemonSilent.vbs",
                                 "LaunchOfficialCodex.cmd", "state.json", "daemon.pid", "stop.flag",
-                                "daemon.log", "ui-update.json", "heatmap-cache.json"
+                                "daemon.log", "ui-update.json", "heatmap-cache.json", "CodexPrism.ico"
                             };
                             for (int i = 0; i < runtimeFiles.Length; i++)
                             {

@@ -139,6 +139,7 @@ header[data-codex-prism-titlebar-anchor] {
     [data-file-drop-active="true"],[aria-expanded="true"],:has([aria-haspopup="menu"][aria-expanded="true"])
   ) {
     background-color:color-mix(in srgb,var(--cp-ink) 8%,transparent);
+    transition:background-color min(75ms,var(--cp-duration)) ease-out;
   }
 }
 html[data-codex-prism-enabled="1"]:not([data-codex-prism-skin="host"]) #root {
@@ -150,7 +151,10 @@ html[data-codex-prism-enabled="1"]:not([data-codex-prism-skin="host"]) #root {
     box-shadow:-2px -1px 18px var(--cp-shade),inset 0 1px var(--cp-sheen);
   }
   & [data-sidebar-navigation-root] .sidebar-item {
-    transition:background var(--cp-duration) ease,box-shadow var(--cp-duration) ease;
+    /* Clear a departing thread immediately instead of repainting a trail. */
+    &:not([data-app-action-sidebar-thread-row]) {
+      transition:background-color var(--cp-duration) ease,box-shadow var(--cp-duration) ease;
+    }
   }
   & .sidebar-item:is([aria-current="page"],[data-app-action-sidebar-thread-selected="true"]) {
     background:linear-gradient(104deg,color-mix(in srgb,var(--cp-tint) 10%,transparent),transparent 96%),var(--cp-hover)!important;
@@ -320,6 +324,7 @@ html[data-codex-prism-motion="ultra"] .cp-smooth-caret {
   & .cp-flake { position:absolute; bottom:8px; height:3px; width:3px; background:#dbf6ff; box-shadow:0 0 5px #8acdfa; }
 }
 .cp-dual-stage[data-size="sm"] { scale:1 .8; transform-origin:bottom; }
+.cp-dual-stage[data-cp-placing] :is(.cp-rig-mascot-actor,.cp-rig-mini-crab-canvas) { transition:none!important; }
 .cp-dual-stage[data-cp-mascot-sb-yield="1"] .cp-rig-mascot-actor::before { pointer-events:none; }
 .cp-dual-stage .cp-rig-habitat-prop { right:var(--cp-prop-inset,21px)!important; transition:right 220ms var(--codex-prism-spring); }
 .cp-dual-stage[data-size="sm"] :is(.cp-rig-mascot-canvas,.cp-rig-mini-crab-canvas,.cp-rig-habitat-prop) { scale:.8 1; }
@@ -384,10 +389,32 @@ html[data-codex-prism-glass="1"]:not([data-codex-prism-wallpaper="1"]) {
 }
 @media(prefers-reduced-motion:reduce) { .cp-glass-light::before { transition:none; } }
 
-/* 26.1212 puts the navigation tree in a plain workspace aside. Prefer the
-   legacy surface if present so the same sidebar never gets two glass layers. */
-#root :is([data-app-shell-left-panel-appearance],
-    :where([data-app-shell-workspace-row] > aside:has([data-sidebar-navigation-root]):not(:has([data-app-shell-left-panel-appearance])))) {
+/* Scope the fallback to navigation outside a legacy wrapper. A cached
+   sibling must not disable the active panel. Blur only the backdrop so
+   fixed popovers retain their viewport coordinates. */
+:where(html[data-codex-prism-enabled="1"] #root [data-app-shell-workspace-row] > aside:has([data-sidebar-navigation-root])) {
+  position:relative;
+}
+#root [data-app-shell-workspace-row] > aside:where(:has([data-sidebar-navigation-root]:not(
+  [data-app-shell-left-panel-appearance], [data-app-shell-left-panel-appearance] *,
+  [hidden], [hidden] *, [data-app-shell-active-page="false"] *
+))):not([data-app-shell-left-panel-appearance]) {
+  html[data-codex-prism-enabled="1"][data-codex-prism-wallpaper="1"] & {
+    isolation:isolate;
+    background:transparent!important;
+    &::before {
+      content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+      border-radius:inherit;
+      background:color-mix(in srgb,var(--cp-side) calc(var(--codex-prism-panel-alpha)*100%),transparent);
+      backdrop-filter:blur(18px) saturate(1.18);
+    }
+  }
+  html[data-codex-prism-perf-mode="performance"] &::before { backdrop-filter:none!important; }
+  html[data-codex-prism-enabled="1"]:not([data-codex-prism-skin="host"]):not([data-codex-prism-wallpaper="1"]) & {
+    background:linear-gradient(165deg,color-mix(in srgb,var(--cp-tint) 3%,transparent),transparent 46%);
+  }
+}
+#root [data-app-shell-left-panel-appearance] {
   html[data-codex-prism-enabled="1"]:not([data-codex-prism-skin="host"]) & {
     background:linear-gradient(165deg,color-mix(in srgb,var(--cp-tint) 3%,transparent),transparent 46%);
   }
@@ -396,10 +423,11 @@ html[data-codex-prism-glass="1"]:not([data-codex-prism-wallpaper="1"]) {
     backdrop-filter:blur(18px) saturate(1.18);
   }
   html[data-codex-prism-perf-mode="performance"] & { backdrop-filter:none!important; }
-  html[data-codex-prism-reduce-codex-motion="1"] & {
-    transition-duration:0s!important; transition-delay:0s!important;
-    animation-duration:1ms!important; animation-delay:0s!important;
-  }
+}
+html[data-codex-prism-reduce-codex-motion="1"] #root :is([data-app-shell-left-panel-appearance],
+    [data-app-shell-workspace-row] > aside:has([data-sidebar-navigation-root])) {
+  transition-duration:0s!important; transition-delay:0s!important;
+  animation-duration:1ms!important; animation-delay:0s!important;
 }
 
 /* Keep optical effects off continuously scrolling surfaces when requested.
@@ -434,7 +462,7 @@ html[data-codex-prism-reduce-codex-motion="1"] {
   & #root :is([data-app-shell-fade],[data-user-message-bubble],.bg-user-message) {backdrop-filter:none!important;}
 }
 
-#codex-prism-mascot-host[data-cp-resting] * { animation-play-state:paused!important; }
+#codex-prism-mascot-host:is([data-cp-resting],[data-cp-scroll-hold]) * { animation-play-state:paused!important; }
 
 /* Dot may keep an embedded thread mounted inside its main thread. Clear
    only its structural surfaces. Messages, code, sheets and drop targets keep
