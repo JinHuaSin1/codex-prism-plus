@@ -1,5 +1,29 @@
 # 更新日志 · Changelog
 
+## Codex Prism Plus v0.2.3（流光边框 · 灵动岛轮次统计 · 实时用量修复）
+
+**推荐使用 Windows 安装包升级。** 界面热更新只更新界面，后台统计、快捷方式和卸载修复随安装包提供。
+
+### 本次更新
+
+- **外观**　侧栏选中会话和输入框新增流光边框，可自定义双色、转速和粗细。任务运行时可显示光环。
+- **灵动岛与 3D 试管**　分别显示实际对话轮次和工具执行步数，方便区分一次提问和多次工具调用。
+- **实时用量**　结合两种数据源更新 Token 统计。修复续写时未切换日志导致的统计滞后、灵动岛计时不同步和跨轮次数据回跳。
+- **性能与兼容性**　移植上游 v0.2.3 至 v0.3.3 的部分改进，优化侧栏、桌宠和界面调度，修复 Windows 快捷方式图标并增强兼容性检测。
+- **热更新**　改善更新检查与下载。遇到部分临时网关错误时，在原超时范围内自动重试一次。
+- **卸载**　修复卸载后后台进程、计划任务和安装目录残留的问题。
+
+### 下载与升级
+
+- 大多数 Windows 用户请选择 `CodexPrism-v0.2.3-Setup-Standalone.exe`，已包含 Node.js。
+- 已安装 Node.js 22 或更高版本可选 `CodexPrism-v0.2.3-Setup-Lite.exe`。两种安装包任选其一。
+- Plus v0.2.2 用户如只需更新界面，可按 **Alt + Shift + P → 系统 → 界面热更新 → 检查更新**。`codex-prism-ui.json` 由更新器自动下载并验签。
+- `SHA256SUMS.txt` 包含两个安装包和界面包的 SHA-256 校验值。
+
+[查看自 v0.2.2 以来的代码变化](https://github.com/JinHuaSin1/codex-prism-plus/compare/v0.2.2...v0.2.3)
+
+本项目基于 [XiGuaOhh/codex-prism](https://github.com/XiGuaOhh/codex-prism) 和 [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) 独立修改，遵循 GPL-3.0-only 协议，非官方版本。
+
 ## [v0.2.2](https://github.com/XiGuaOhh/codex-prism/releases/tag/v0.2.2) · 2026-12-15
 
 **v0.2.0 和 v0.2.1 均可直接热更新。** 按 **Alt + Shift + P → 系统 → 界面热更新 → 检查更新**，选择 **更新到 v0.2.2** 并确认。已经从 v0.2.0 热更新到 v0.2.1 的用户也可继续升级，无需重装或手动下载 JSON。

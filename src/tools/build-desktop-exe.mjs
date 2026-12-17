@@ -19,7 +19,7 @@ const DIST_DIR = path.join(REPO_ROOT, 'dist');
 const BUILD_DIR = path.join(DIST_DIR, '.build');
 const CS_SOURCE = path.join(REPO_ROOT, 'src', 'desktop', 'CodexPrismApp.cs');
 const PKG = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
-const VERSION = String(PKG.version || '0.2.2');
+const VERSION = String(PKG.version || '0.2.3');
 
 const PAYLOAD_ROOT_FILES = [
   'package.json',
@@ -208,7 +208,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function writeAssemblyInfo(filePath, title, description) {
   const verMatch = VERSION.match(/^(\d+)\.(\d+)\.(\d+)/);
-  const asmVer = verMatch ? `${verMatch[1]}.${verMatch[2]}.${verMatch[3]}.0` : '0.2.2.0';
+  const asmVer = verMatch ? `${verMatch[1]}.${verMatch[2]}.${verMatch[3]}.0` : '0.2.3.0';
   const content = `using System.Reflection;
 [assembly: AssemblyTitle("${title}")]
 [assembly: AssemblyDescription("${description}")]

@@ -33,8 +33,8 @@ All telemetry is computed locally from Codex session logs without altering offic
   - Includes **Overview / Models** tabs, project filter, **All / 30d / 7d** range switches, compact mode toggle, and cached local aggregation combining `%USERPROFILE%\.codex\sessions\**\*.jsonl` with read-only `%USERPROFILE%\.codex\state_*.sqlite` history.
 - **Windows Single-File Desktop Installer & Manager**:
   - Download prebuilt binaries from [Fork Releases](https://github.com/JinHuaSin1/codex-prism-plus/releases), or run `npm.cmd run build:exe` (uses built-in Windows `.NET Framework csc.exe`, zero external packaging deps) to build two single-file GUI installers in `dist/`:
-    - `CodexPrism-v0.2.2-Setup-Standalone.exe` (bundles portable `node.exe`; no Node.js preinstall required)
-    - `CodexPrism-v0.2.2-Setup-Lite.exe` (lightweight build without `node.exe`; uses system Node.js >= 22)
+    - `CodexPrism-v0.2.3-Setup-Standalone.exe` (bundles portable `node.exe`; no Node.js preinstall required)
+    - `CodexPrism-v0.2.3-Setup-Lite.exe` (lightweight build without `node.exe`; uses system Node.js >= 22)
   - Provides custom install directory selection, one-click install/update, launch `Codex (Prism)`, status diagnostics, stop daemon, uninstall (with optional purge), and an installed lightweight Start Menu manager.
 
 ### Fork Feature Previews
@@ -49,13 +49,9 @@ All telemetry is computed locally from Codex session logs without altering offic
 
 ---
 
-## Get v0.2.2
+## [Codex Prism Plus v0.2.3](https://github.com/JinHuaSin1/codex-prism-plus/releases/tag/v0.2.3)
 
-[Windows download](https://github.com/XiGuaOhh/codex-prism/releases/download/v0.2.2/Codex-Prism-v0.2.2-Windows.zip) · [Release notes, upgrade and rollback](./CHANGELOG.md) · [GitHub Release](https://github.com/XiGuaOhh/codex-prism/releases/tag/v0.2.2)
-
-**On v0.2.0 or v0.2.1**, press **Alt + Shift + P → System → Live UI updates → Check for updates**. Choose **Install v0.2.2** and confirm. This fixes sidebar hover, selection, wallpaper blur and pinned panel placement on Codex Desktop 26.1212. Your installed service stays at its current version. The same card offers one offline rollback.
-
-**New installations or older versions without Live UI updates** need the complete ZIP. Extract it into a permanent folder and run `npm.cmd run install:codex` next to `package.json`. Keep your settings and wallpaper library. See the [upgrade guide](./CHANGELOG.md) for clean Git checkouts.
+Use the installer for telemetry and uninstaller fixes. Live updates cover the UI only. [Changelog](./CHANGELOG.md)
 
 ## Use native colors without installing Prism
 
@@ -185,7 +181,7 @@ npm run probe
 
 ### Live UI updates
 
-The signed v0.2.2 UI works with both the v0.2.0 and v0.2.1 services. You can update directly from either version. The new sidebar and header checks in `npm run probe` require the full v0.2.2 installation.
+Use the installer for telemetry and uninstaller fixes. Live updates cover the UI only.
 
 1. Open **Alt + Shift + P → System → Live UI updates**. Choose **Check for updates** to request the latest [stable GitHub release](https://github.com/JinHuaSin1/codex-prism-plus/releases). There are no automatic checks.
 2. Review the version and size, then confirm. The daemon downloads the UI package and validates the publisher signature, version and file list. It switches connected main and detached chat windows without closing Codex. Wallpapers can briefly reload. Finish any wallpaper import first.

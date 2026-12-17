@@ -34,8 +34,8 @@
   - 优先合并本地 `%USERPROFILE%\.codex\sessions\**\*.jsonl` 与只读查询 `%USERPROFILE%\.codex\state_*.sqlite` 历史会话，并在 `%USERPROFILE%\.codex-prism\heatmap-cache.json` 持久化增量缓存。
 - **Windows 单文件桌面安装包 / 管理器**：
   - 预编译安装包可在 [本分支 Releases](https://github.com/JinHuaSin1/codex-prism-plus/releases) 下载，或在仓库目录运行 `npm.cmd run build:exe`（仅使用 Windows 自带 `.NET Framework csc.exe`，零第三方打包依赖），即可在 `dist/` 生成两个单文件图形安装器：
-    - `CodexPrism-v0.2.2-Setup-Standalone.exe`（内置便携 `node.exe`，免装 Node.js 双击即用）
-    - `CodexPrism-v0.2.2-Setup-Lite.exe`（轻量版，不含 `node.exe`，复用系统 Node.js >= 22）
+    - `CodexPrism-v0.2.3-Setup-Standalone.exe`（内置便携 `node.exe`，免装 Node.js 双击即用）
+    - `CodexPrism-v0.2.3-Setup-Lite.exe`（轻量版，不含 `node.exe`，复用系统 Node.js >= 22）
   - 支持自选安装目录、一键安装/更新、一键启动 `Codex (Prism)`、状态诊断、停止后台与保留/清理壁纸卸载，并在开始菜单提供轻量「Codex Prism 管理」面板。
 
 ### 新增功能预览
@@ -50,13 +50,9 @@
 
 ---
 
-## v0.2.2 下载与升级
+## [Codex Prism Plus v0.2.3](https://github.com/JinHuaSin1/codex-prism-plus/releases/tag/v0.2.3)
 
-[Windows 完整包](https://github.com/XiGuaOhh/codex-prism/releases/download/v0.2.2/Codex-Prism-v0.2.2-Windows.zip) · [更新日志、升级与回退](./CHANGELOG.md) · [正式发布页](https://github.com/XiGuaOhh/codex-prism/releases/tag/v0.2.2)
-
-**已安装 v0.2.0 或 v0.2.1**　按 **Alt + Shift + P → 系统 → 界面热更新 → 检查更新**，选择 **更新到 v0.2.2** 并确认。新版修复了 Codex Desktop 26.1212 的侧栏悬停与选中高亮、壁纸磨砂和固定面板位置。后台保留原版本，可在同一位置离线回退一次。
-
-**首次安装或没有「界面热更新」**　完整解压 Windows 包，在包含 `package.json` 的目录运行 `npm.cmd run install:codex`。保留这个目录和原有壁纸图库。无需先卸载。有本地改动的 Git 用户请先参阅[升级步骤](./CHANGELOG.md)。
+建议使用安装包升级，以获得后台统计和卸载修复。界面热更新仅更新界面。 [Changelog](./CHANGELOG.md)
 
 ## 只想使用原生配色？
 
@@ -184,7 +180,7 @@ npm run probe
 
 ### 界面热更新
 
-v0.2.0 和 v0.2.1 均可直接热更新到 v0.2.2，无需手动下载或导入签名界面包。`npm run probe` 新增的侧栏和标题栏检查随 v0.2.2 完整包提供。
+建议使用安装包升级，以获得后台统计和卸载修复。界面热更新仅更新界面。
 
 1. 按 **Alt + Shift + P**，进入 **系统 → 界面热更新**。点击 **检查更新** 才会请求 [本仓库的正式发布版本](https://github.com/JinHuaSin1/codex-prism-plus/releases)。启动、打开面板和空闲时都不会自动检查。
 2. 核对版本和大小，选择更新并确认。确认后，守护进程下载界面包，验证维护者签名、版本和文件列表，再在已连接的主窗口、独立对话窗口切换。无需关闭 Codex。壁纸可能短暂重新载入。请先完成壁纸导入。
