@@ -49,7 +49,7 @@ function mountConversation() {
   let taskTimer=0;
   const tasks = mountTaskSignals(scheduleTaskScan);
   const liveBlock = '[data-live-response-surface] :is(p,li,pre,h1,h2,h3), [data-response-update-host]';
-  const watchFor = composerSel + ', ' + titlebarSel + ', [data-user-message-bubble], [data-app-shell-main-surface], [data-live-response-surface], [data-response-update-thread], ' + taskMarkers + ',' + taskKeyNode;
+  const watchFor = composerSel + ', ' + titlebarSel + ', [data-user-message-bubble], [data-app-shell-main-surface], [data-live-response-surface], [data-above-composer-conversation-id], [data-response-update-thread], ' + taskMarkers + ',' + taskKeyNode;
   const watchWithDetails = watchFor + ',' + taskDetails;
   const removedWithDetails = taskApproval + ',' + taskDetails;
   const active = new Set();
@@ -460,7 +460,7 @@ function mountConversation() {
   const observe=()=>observer.observe(host, {childList:true,subtree:true,attributes:true,
     attributeFilter:['data-app-action-sidebar-thread-selected','data-app-shell-active-page','aria-label','data-composer-placement','data-stop-response','data-turn-status',
       'data-final-response','data-turn-error','data-response-error','data-tool-kind','data-test-status','data-changed-file-count',
-      'data-approval-pending','data-approval-request','data-approval-prompt','data-content-search-turn-key','data-turn-id']});
+      'data-approval-pending','data-approval-request','data-approval-prompt','data-above-composer-conversation-id','data-content-search-turn-key','data-turn-id']});
   observe();
   listen(doc,'pointermove',onPointer,{passive:true});
   listen(doc,'pointerdown', ev => {

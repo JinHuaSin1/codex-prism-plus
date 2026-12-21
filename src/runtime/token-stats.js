@@ -146,7 +146,9 @@ function mountTokenStats() {
 
   const selected = ':is([data-app-action-sidebar-thread-selected="true"],[aria-current="page"])' +
     ':is([data-app-action-sidebar-thread-id],[data-sidebar-archive-thread-id])';
+  const activeMarker = '[data-above-composer-conversation-id],[data-response-update-thread],[data-response-annotation-conversation]';
   const validId = id => typeof id === 'string' && /^[\w-]{1,100}$/.test(id);
+  const isPlaceholderId = id => typeof id === 'string' && /(?:^|:)client-new-thread(?::|$)/i.test(id);
   const detached = location.pathname === '/detached-window.html';
   let context = null, contextId = 0, stream = createTokenStream();
   let renderFrame = 0;
@@ -154,30 +156,58 @@ function mountTokenStats() {
     if (!context || disposed || !box?.isConnected) return;
     if ((context.node && !context.node.isConnected) || changes.some(({ target, attributeName }) =>
       target === context.node || target.matches(selected) || attributeName === 'data-app-shell-active-page' ||
-      attributeName?.startsWith('data-response-') || (!context.node && attributeName === 'aria-current')))
+      attributeName === 'data-above-composer-conversation-id' || attributeName?.startsWith('data-response-') ||
+      (!context.node && attributeName === 'aria-current')))
       reportContext();
   });
 
   function readActiveContext(notification) {
     const scope = (activePane?.isConnected ? activePane : null) ||
       box.closest('[data-app-shell-main-surface],main,[data-app-shell-main-pane]') || box.parentElement;
+    const pageScope = box.closest('[data-app-shell-active-page="true"]') || scope;
     const frame = box.closest('[data-app-shell-frame]') || doc.getElementById('root');
     const inThread = detached || box.closest('[data-composer-placement="thread"],[data-thread-find-composer],[data-thread-scroll-footer]');
     const visible = node => node?.isConnected && !inactiveSurface(node);
+    const markerValue = el => {
+      const raw = el?.dataset.aboveComposerConversationId || el?.dataset.responseUpdateThread ||
+        el?.dataset.responseAnnotationConversation || '';
+      return raw && !isPlaceholderId(raw) ? raw : '';
+    };
     let node = null, threadId = '', hostId = '', turnKey = '';
     const active = visible(box);
     if (active) {
-      if (inThread && !detached) {
-        node = [...frame.querySelectorAll(selected)].find(visible);
-        hostId = node?.dataset.appActionSidebarThreadHostId || '';
-        threadId = node?.dataset.appActionSidebarThreadId || node?.dataset.sidebarArchiveThreadId || '';
+      // Prefer the active page's authoritative conversation markers over sidebar rows,
+      // because new threads keep a `client-new-thread:` placeholder in the sidebar.
+      if (inThread) {
+        const footerMarker = box.closest('[data-thread-scroll-footer]')?.querySelector('[data-above-composer-conversation-id]');
+        if (visible(footerMarker) && markerValue(footerMarker)) {
+          node = footerMarker;
+          threadId = markerValue(footerMarker);
+        }
+        if (!threadId) {
+          const aboveMarkers = pageScope.querySelectorAll('[data-above-composer-conversation-id]');
+          const hit = [...aboveMarkers].findLast(el => visible(el) && markerValue(el));
+          if (hit) { node = hit; threadId = markerValue(hit); }
+        }
+        if (!threadId) {
+          const markers = pageScope.querySelectorAll('[data-response-update-thread],[data-response-annotation-conversation]');
+          const hit = [...markers].findLast(el => visible(el) && markerValue(el));
+          if (hit) { node = hit; threadId = markerValue(hit); }
+        }
       }
-      if (!threadId) {
-        const markers = scope.querySelectorAll('[data-response-update-thread],[data-response-annotation-conversation]');
-        node = [...markers].findLast(visible);
-        threadId = node?.dataset.responseUpdateThread || node?.dataset.responseAnnotationConversation || '';
+      if (!threadId && inThread && !detached) {
+        const row = [...frame.querySelectorAll(selected)].find(visible);
+        const rawRowId = row?.dataset.appActionSidebarThreadId || row?.dataset.sidebarArchiveThreadId || '';
+        if (rawRowId && !isPlaceholderId(rawRowId)) {
+          node = row;
+          hostId = row.dataset.appActionSidebarThreadHostId || '';
+          threadId = rawRowId;
+        }
       }
-      if (!threadId && detached) threadId = new URLSearchParams(location.search).get('threadId') || '';
+      if (!threadId && detached) {
+        const qId = new URLSearchParams(location.search).get('threadId') || '';
+        if (qId && !isPlaceholderId(qId)) threadId = qId;
+      }
       // A detached or virtualized view can identify only the turn. Never
       // infer ownership from whichever window happened to send the last event.
       if (!threadId && inThread) {
@@ -187,7 +217,7 @@ function mountTokenStats() {
         if (bound) ({ node, threadId, hostId, turnKey } = context);
         if (key && key !== turnKey && (!bound || (threadId === notification.params.threadId &&
             (!hostId || hostId === notification.hostId)))) {
-          const marker = scope.querySelector('[data-content-search-turn-key="' + key + '"]');
+          const marker = pageScope.querySelector('[data-content-search-turn-key="' + key + '"]');
           if (visible(marker)) {
             node = marker;
             turnKey = key;
@@ -202,7 +232,7 @@ function mountTokenStats() {
       hostId ||= threadId.slice(0, colon);
       threadId = threadId.slice(colon + 1);
     }
-    if (!validId(threadId)) { threadId = turnKey = ''; node = null; }
+    if (!validId(threadId) || isPlaceholderId(threadId)) { threadId = turnKey = ''; node = null; }
     const isHome = !active || (!inThread && !threadId);
     const title = isHome || threadId ? '' : (doc.title || '').trim().slice(0, 140);
     return { threadId, hostId, title, isHome, node, turnKey, frame, box };
@@ -219,7 +249,7 @@ function mountTokenStats() {
       identity.observe(frame, { subtree: true, attributes: true, attributeFilter: [
         'data-app-action-sidebar-thread-id', 'data-app-action-sidebar-thread-selected',
         'data-app-action-sidebar-thread-host-id', 'data-sidebar-archive-thread-id', 'aria-current',
-        'data-response-update-thread', 'data-response-annotation-conversation',
+        'data-above-composer-conversation-id', 'data-response-update-thread', 'data-response-annotation-conversation',
         'data-content-search-turn-key', 'data-app-shell-active-page',
       ] });
       if (node?.parentElement && node.parentElement !== frame) identity.observe(node.parentElement, { childList: true });
@@ -262,9 +292,10 @@ function mountTokenStats() {
     const key = params?.turnId || params?.turn?.id;
     if (!validId(params?.threadId) || !validId(key) ||
         (msg.hostId != null && (typeof msg.hostId !== 'string' || msg.hostId.length > 256))) return;
-    // A stable selected row needs no scan of the transcript on each report.
+    // A stable active marker or selected row needs no transcript scan on each report.
     if (!context?.node?.isConnected || context.turnKey || inactiveSurface(context.node) ||
-        !context.node.matches(selected)) reportContext(false, msg);
+        (!context.node.matches(activeMarker) && !(context.node.matches(selected) && context.threadId === params.threadId)))
+      reportContext(false, msg);
     if (context.turnKey && context.turnKey !== key && msg.method !== 'turn/started') return;
     if (context.isHome || context.threadId !== params.threadId || (context.hostId && context.hostId !== msg.hostId)) return;
     publish(stream.notify(msg.method, params, performance.now()));
@@ -305,7 +336,8 @@ function mountTokenStats() {
   function syncLayoutObservers(trailing) {
     if (!resizeObs) resizeObs = new ResizeObserver(() => { updateCompactClass(); if (open) schedulePosition(); });
     const modelBtn = box?.querySelector('[data-selected-reasoning-effort],[data-composer-navigation-target="reasoning"]');
-    const nextTargets = new Set([box, footer, trailing, modelBtn].filter(Boolean));
+    // Observe trailing children as well because trailing itself can use display:contents.
+    const nextTargets = new Set([box, footer, trailing, trailing?.firstElementChild, modelBtn].filter(Boolean));
     for (const target of obsTargets) {
       if (!nextTargets.has(target)) resizeObs.unobserve(target);
     }
@@ -354,19 +386,33 @@ function mountTokenStats() {
     const trailing = footer?.isConnected ? box.querySelector('[data-composer-trailing-controls]') : null;
     if (trailing) {
       const tr = trailing.getBoundingClientRect();
-      if (tr.width > 0 && tr.height > 0) {
+      let trLeft = tr.left, trTop = tr.top, trBottom = tr.bottom;
+      let hasTrailRect = tr.width > 0 && tr.height > 0;
+      if (!hasTrailRect) {
+        // Newer Codex builds apply display:contents on [data-composer-trailing-controls].
+        trLeft = Infinity; trTop = Infinity; trBottom = -Infinity;
+        for (const node of trailing.querySelectorAll('button,[role="button"],[aria-haspopup],[data-cp-context]')) {
+          const r = node.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          hasTrailRect = true;
+          if (r.left < trLeft) trLeft = r.left;
+          if (r.top < trTop) trTop = r.top;
+          if (r.bottom > trBottom) trBottom = r.bottom;
+        }
+      }
+      if (hasTrailRect) {
         let leftRight = footer.getBoundingClientRect().left;
         const leftCtrls = footer.querySelectorAll('button,[role="button"],[aria-haspopup],[data-composer-leading-controls] button');
         for (const ctrl of leftCtrls) {
           if (ctrl === pill || pill.contains(ctrl) || trailing.contains(ctrl)) continue;
           const cr = ctrl.getBoundingClientRect();
-          if (!cr.width || !cr.height || cr.bottom <= tr.top || cr.top >= tr.bottom) continue;
-          if (cr.left + cr.width / 2 < tr.left && cr.right > leftRight) leftRight = cr.right;
+          if (!cr.width || !cr.height || cr.bottom <= trTop || cr.top >= trBottom) continue;
+          if (cr.left + cr.width / 2 < trLeft && cr.right > leftRight) leftRight = cr.right;
         }
         const modelBtn = box.querySelector('[data-selected-reasoning-effort],[data-composer-navigation-target="reasoning"]');
         const squeeze = modelBtn && modelBtn.scrollWidth > modelBtn.clientWidth + 2
           ? modelBtn.scrollWidth - modelBtn.clientWidth : 0;
-        avail = tr.left - leftRight - 10 - squeeze;
+        avail = trLeft - leftRight - 10 - squeeze;
       }
     }
     const compact = (w < 560 || avail < 128) ? 'tight' : (w < 670 || avail < 205) ? 'mid' : null;

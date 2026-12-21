@@ -424,3 +424,163 @@ test('merged v0.3.0 runtime integrates hideNativeRing, Wallpaper Engine hooks, t
     assert.equal(script.includes(symbol), true, `Missing merged runtime symbol: ${symbol}`);
   }
 });
+
+test('tokenStats ignores client-new-thread placeholders, prefers active page markers and measures display:contents trailing controls', () => {
+  const source = fs.readFileSync(new URL('../src/runtime/token-stats.js', import.meta.url), 'utf8');
+  const makeEl = (tag = 'div', { attrs = {}, dataset = {}, rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 } } = {}) => {
+    const node = {
+      tagName: tag.toUpperCase(),
+      attributes: { ...attrs },
+      dataset: { ...dataset },
+      children: [],
+      parentElement: null,
+      isConnected: true,
+      style: {},
+      className: '',
+      scrollWidth: 0,
+      clientWidth: 0,
+      get nextElementSibling() {
+        const list = this.parentElement?.children || [];
+        return list[list.indexOf(this) + 1] || null;
+      },
+      get firstElementChild() { return this.children[0] || null; },
+      get childElementCount() { return this.children.length; },
+      getAttribute(k) { return Object.hasOwn(this.attributes, k) ? this.attributes[k] : null; },
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      removeAttribute(k) { delete this.attributes[k]; },
+      hasAttribute(k) { return Object.hasOwn(this.attributes, k); },
+      getBoundingClientRect() { return { ...rect }; },
+      addEventListener() {},
+      remove() {
+        if (!this.parentElement) return;
+        this.parentElement.children = this.parentElement.children.filter(c => c !== this);
+        this.parentElement = null;
+      },
+      append(...items) {
+        for (const it of items) {
+          if (!it || typeof it === 'string') continue;
+          if (it._frag) { this.append(...it.children); continue; }
+          it.parentElement = this;
+          this.children.push(it);
+        }
+      },
+      insertBefore(it, ref) {
+        it.parentElement = this;
+        const idx = this.children.indexOf(ref);
+        if (idx >= 0) this.children.splice(idx, 0, it);
+        else this.children.push(it);
+      },
+      replaceChildren(...items) { this.children = []; this.append(...items); },
+      matches(sel) {
+        return sel.split(',').some(part => {
+          const s = part.trim();
+          if (s.includes('[data-app-action-sidebar-thread-selected="true"]')) return this.dataset.appActionSidebarThreadSelected === 'true' && !!this.dataset.appActionSidebarThreadId;
+          if (s === '[data-above-composer-conversation-id]') return 'aboveComposerConversationId' in this.dataset;
+          if (s === '[data-response-update-thread]') return 'responseUpdateThread' in this.dataset;
+          if (s === '[data-response-annotation-conversation]') return 'responseAnnotationConversation' in this.dataset;
+          if (s === '[data-composer-trailing-controls]') return 'composerTrailingControls' in this.dataset;
+          if (s === '[data-app-shell-active-page="true"]') return this.attributes['data-app-shell-active-page'] === 'true';
+          if (s === '[data-thread-scroll-footer]') return 'threadScrollFooter' in this.dataset;
+          if (s === '[data-app-shell-frame]') return 'appShellFrame' in this.dataset;
+          if (s === '[data-selected-reasoning-effort]') return 'selectedReasoningEffort' in this.dataset;
+          if (s === 'button') return this.tagName === 'BUTTON';
+          return false;
+        });
+      },
+      closest(sel) {
+        for (let cur = this; cur; cur = cur.parentElement) if (cur.matches(sel)) return cur;
+        return null;
+      },
+      contains(target) {
+        for (let cur = target; cur; cur = cur.parentElement) if (cur === this) return true;
+        return false;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = cur => {
+          for (const c of cur.children) {
+            if (c.matches(sel)) out.push(c);
+            walk(c);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    };
+    return node;
+  };
+
+  const root = makeEl('div', { attrs: { id: 'root' }, dataset: { appShellFrame: 'true' } });
+  const sidebarRow = makeEl('div', { dataset: { appActionSidebarThreadSelected: 'true', appActionSidebarThreadHostId: 'local', appActionSidebarThreadId: 'local:client-new-thread:d2ca351f-1749-4098-94ac-d1c20ee5f473' } });
+  const page = makeEl('main', { attrs: { 'data-app-shell-active-page': 'true' } });
+  const aboveConv = makeEl('div', { dataset: { aboveComposerConversationId: '01a29706-5c3d-7901-833d-68d2b45c8312' } });
+  const footerWrap = makeEl('div', { dataset: { threadScrollFooter: 'true' } });
+  const box = makeEl('div', { dataset: { composerPlacement: 'thread' }, rect: { left: 0, top: 0, right: 736, bottom: 98, width: 736, height: 98 } });
+  const footer = makeEl('div', { rect: { left: 10, top: 50, right: 726, bottom: 78, width: 716, height: 28 } });
+  const leadBtn = makeEl('button', { rect: { left: 20, top: 52, right: 120, bottom: 76, width: 100, height: 24 } });
+  const trailing = makeEl('div', { dataset: { composerTrailingControls: 'true' }, rect: { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 } });
+  const modelBtn = makeEl('button', { dataset: { selectedReasoningEffort: 'high' }, rect: { left: 530, top: 52, right: 690, bottom: 76, width: 160, height: 24 } });
+  trailing.append(modelBtn);
+  footer.append(leadBtn, trailing);
+  box.append(footer);
+  footerWrap.append(aboveConv, box);
+  page.append(footerWrap);
+  root.append(sidebarRow, page);
+
+  const sent = [];
+  class NoopObserver { observe() {} disconnect() {} unobserve() {} }
+  const doc = {
+    getElementById: id => id === 'root' ? root : null,
+    createElement: tag => makeEl(tag),
+    createElementNS: (_ns, tag) => makeEl(tag),
+    createDocumentFragment: () => Object.assign(makeEl('frag'), { _frag: true }),
+    hidden: false,
+    title: 'Thread',
+  };
+  const ctx = {
+    win: { addEventListener() {}, location: { origin: 'app://-' } },
+    doc,
+    de: { lang: 'zh-CN' },
+    location: { pathname: '/index.html', search: '' },
+    config: { enabled: true, tokenStats: true, tokenStyle: 'tube', tokenWarnAt: 80, language: 'zh-CN' },
+    disposed: false,
+    listen() {},
+    inactiveSurface: () => false,
+    sendHost: payload => sent.push(payload),
+    effects: null,
+    dock: null,
+    el: (tag, cls, ...children) => { const n = makeEl(tag); n.className = cls; n.append(...children); return n; },
+    setAttr: (n, k, v) => v == null ? n.removeAttribute(k) : n.setAttribute(k, v),
+    text: zh => zh,
+    icon: () => makeEl('svg'),
+    patchConfig() {},
+    mode: () => 'dark',
+    moving: () => false,
+    MutationObserver: NoopObserver,
+    ResizeObserver: NoopObserver,
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    setTimeout,
+    clearTimeout,
+    URLSearchParams,
+    performance,
+  };
+  const stats = vm.runInNewContext(source + '\nmountTokenStats()', ctx);
+  stats.apply(box, page);
+  assert.equal(sent.at(-1).threadId, '01a29706-5c3d-7901-833d-68d2b45c8312');
+  assert.equal(sent.at(-1).isHome, false);
+  // Display:contents trailing has 0x0 outer rect, so avail uses inner modelBtn (530 - 120 - 10 = 400 -> full).
+  const pill = footer.querySelector('button');
+  assert.equal(footer.children[1].getAttribute('data-compact'), null);
+
+  // Shrink available space by moving modelBtn left (260 - 120 - 10 = 130 -> 'mid').
+  Object.assign(modelBtn, { getBoundingClientRect: () => ({ left: 260, top: 52, right: 690, bottom: 76, width: 430, height: 24 }) });
+  stats.apply(box, page);
+  assert.equal(footer.children[1].getAttribute('data-compact'), 'mid');
+
+  // When only client-new-thread placeholder exists (no page marker), never leak placeholder UUID.
+  aboveConv.remove();
+  stats.apply(box, page);
+  assert.equal(sent.at(-1).threadId, '');
+});
