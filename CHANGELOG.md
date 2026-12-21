@@ -1,5 +1,43 @@
 # 更新日志 · Changelog
 
+## Codex Prism Plus v0.3.0 · Wallpaper Engine 壁纸 · 更新恢复 · 跨盘修复 · 渲染与任务追踪升级
+
+**本版基于上游 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism) `v0.3.4` 至 `v0.3.11` 全量能力融合升级，保留 Plus 分支全部特有功能，并需通过 Windows 安装包完整升级。** 因涉及 Wallpaper Engine 后台服务、更新恢复守护与跨盘原生校验，本版不提供 `codex-prism-ui.json` 热更新包。
+
+### 下载与升级
+
+| 文件 | 适用场景 |
+| --- | --- |
+| `CodexPrism-v0.3.0-Setup-Standalone.exe` | **推荐**。内置 Node.js，无需单独安装运行环境。 |
+| `CodexPrism-v0.3.0-Setup-Lite.exe` | 已安装 Node.js 22 或更高版本。功能与独立版相同。 |
+| `SHA256SUMS.txt` | 两个安装包的 SHA-256 校验值。 |
+
+运行安装包，选择原安装目录，点击 **一键安装 / 更新 Prism**。如果 Codex 正在运行，保存当前工作后从托盘退出，再用 **Codex (Prism)** 打开。已有设置、壁纸图库与热力图缓存全部保留。
+
+### 本次更新
+
+- **Wallpaper Engine 壁纸支持（Windows）**　按 **Alt + Shift + P → 壁纸**，先开启图库壁纸，即可在新增的 Wallpaper Engine 区域选择兼容的场景、视频或本地项目，支持省电循环（24 秒内存采集循环）、实时播放、竖屏视频自适应与独立音频开关，重启自动恢复。大视频按需读取，兼容高码率 WebM 使用小段循环缓冲；网页项目仅读取兼容预设视频或预览图，不执行网页脚本；开启自适应帧率且关闭打字/滚动暂停时，场景采集在输入或滚动期间自动降至最高 16 fps，并跳过损坏帧、缓和突然增亮。未安装时自动隐藏，无需 Python 或 FFmpeg。
+- **Windows 更新恢复与跨盘商店版修复**　支持识别安装在其他磁盘的 Windows 商店版 Codex 联接点（感谢 [@kanalia7355 PR #9](https://github.com/XiGuaOhh/codex-prism/pull/9)）；从 **Codex (Prism)** 启动若检测到无端口实例，提供置顶「重试 / 取消」弹窗（感谢 [@walker95478 PR #6](https://github.com/XiGuaOhh/codex-prism/pull/6)）；商店更新重启 Codex 后若连续两次无法连接，弹出可选一次性恢复询问（默认「否」，90 秒超时跳过，不强制杀进程；感谢 [@Ghost1827 PR #14](https://github.com/XiGuaOhh/codex-prism/pull/14)）。
+- **隐藏原生上下文圆环与底栏长模型名适配**　在 **Alt + Shift + P → 动效 → 任务反馈** 新增「隐藏原生上下文圆环」开关（默认关闭，感谢 [@LHN-xiao-hai-tun PR #10](https://github.com/XiGuaOhh/codex-prism/pull/10) 思路），开启后仅展示 Plus 底栏 Token 条与 3D 实体试管；底栏 Token 条新增对模型按钮宽度与剩余空间的实时感知，模型名变长时自动紧凑排版，不遮挡或挤压模型按钮点击区域。
+- **灵动岛跨窗口计时与草稿追踪**　使用本机 `BroadcastChannel` 在主窗口与独立对话窗口间安全同步任务开始时间（不修改 Plus 轮次/步数展示与本地日志计时校准）；输入草稿时「停止」按钮变为「引导 / 排队（Steer / Queue）」仍继续跟踪运行中的任务（感谢 [@wmy5555 PR #4](https://github.com/XiGuaOhh/codex-prism/pull/4)）；修复滚动与失焦时状态丢失或残留问题。
+- **单行平滑光标、桌宠休眠与渲染降耗**　修复首页与会话底部单行输入框平滑光标偏长、偏下问题（Issue #5）；切换虚拟桌面或休眠恢复后保留桌宠堆叠和摆件，无需重新聚焦即可补画（感谢 [@jjj-n PR #2](https://github.com/XiGuaOhh/codex-prism/pull/2)）；壁纸模糊为 `0` 时跳过 `blur` 滤镜、按需跳过冗余任务扫描与重复边缘几何测量（感谢 [@wmy5555 PR #13](https://github.com/XiGuaOhh/codex-prism/pull/13)）；自适应帧率下输入及中文组词期间推迟装饰计算，关闭打字暂停后动态壁纸保持播放。
+- **保留 Plus 全套增强特性**　继续完整保留基于本机 JSONL 日志与 SQLite 的首页用量热力图（支持项目/模型/时间范围筛选）、底栏 Token 统计与 3D 玻璃实体试管（双源遥测）、侧栏与输入框可自定义流光边框与运行光环、GitHub 自动检查更新与标题栏新版本提醒，以及单文件 Windows 安装器/管理器。
+
+### English
+
+**Codex Prism Plus v0.3.0 merges upstream [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism) `v0.3.4` through `v0.3.11` while retaining all Plus additions.** Because this release updates the background service, native Windows helpers, and config schema, it ships with full Windows x64 installers only (no `codex-prism-ui.json`).
+
+- **Wallpaper Engine support (Windows)**: Under **Alt + Shift + P → Wallpaper**, enable the gallery to pick compatible scenes, videos, or local projects with Eco loop (24s memory loop) or Live mode, independent audio control, adaptive 16 fps cap while typing/scrolling, corrupt-frame skipping, and zero Python/FFmpeg dependencies. Scenes require 64-bit Steam Wallpaper Engine. Web projects only use supported local presets/previews without running web scripts.
+- **Windows cross-drive & update recovery**: Resolves WindowsApps directory junctions for cross-drive Store installations (PR #9), adds a topmost Retry/Cancel prompt on bare launches (PR #6), and offers opt-in one-time tray-exit recovery after Codex Store updates (PR #14, default No, never force-kills Codex).
+- **Hide native context ring & adaptive composer pill**: Adds **Alt + Shift + P → Motion → Task feedback → Hide native context ring** while preserving the Plus composer token bar and 3D test-tube popover; the pill dynamically adapts its compact layout when long model names narrow the footer.
+- **Cross-window task clock & draft tracking**: Synchronizes task start timestamps across main and detached windows via `BroadcastChannel`, tracks turns while drafting with Steer/Queue controls (PR #4), and keeps Plus turn/step counters and rollout clock calibration intact.
+- **Caret, mascot & rendering optimizations**: Aligns single-line empty composer carets (Issue #5), retains mascot stacks and ornaments across virtual-desktop switches (PR #2), skips zero-blur wallpaper filters and redundant rim/task scans (PR #13), and defers decorative work during typing/IME composition while keeping wallpapers playing when typing pause is off.
+- **Plus features preserved**: Local JSONL + SQLite Home usage heatmap, dual-source 3D test-tube telemetry, customizable luminous sidebar/composer glow borders, automatic GitHub release checks, and standalone/lite Windows desktop installers.
+
+[查看自 v0.2.4 以来的代码变化](https://github.com/JinHuaSin1/codex-prism-plus/compare/v0.2.4...v0.3.0) · [中文说明](https://github.com/JinHuaSin1/codex-prism-plus/blob/v0.3.0/README.zh-CN.md) · [English guide](https://github.com/JinHuaSin1/codex-prism-plus/blob/v0.3.0/README.md)
+
+本项目基于 [XiGuaOhh/codex-prism](https://github.com/XiGuaOhh/codex-prism) 和 [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) 独立修改，遵循 GPL-3.0-only 协议，非官方版本。
+
 ## Codex Prism Plus v0.2.4 · 自动检查更新与新版本提醒
 
 **从 v0.2.3 或更早版本升级，请下载下方任一 Windows x64 安装包。** 自动检查由新版 Prism 后台执行，本次需要手动升级一次。安装后，面板收起时也能看到后续新版本的提醒。

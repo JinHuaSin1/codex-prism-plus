@@ -1,6 +1,6 @@
 {
   "name": "codex-prism",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "description": "Optical UI, Prism Dock, static/video wallpaper studio & pixel companions for OpenAI Codex Desktop (GPL-3.0 unofficial port inspired by RMvdesi/obsidian-prism).",
   "type": "module",
   "license": "GPL-3.0-only",
@@ -22,6 +22,7 @@
   "scripts": {
     "install:codex": "node bin/codex-prism.mjs install",
     "icon:pack": "node src/tools/pack-icon.mjs",
+    "drive:pack": "node src/tools/pack-drive.mjs",
     "uninstall:codex": "node bin/codex-prism.mjs uninstall",
     "launch": "node bin/codex-prism.mjs launch",
     "daemon": "node bin/codex-prism.mjs daemon",

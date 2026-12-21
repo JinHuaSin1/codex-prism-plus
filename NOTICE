@@ -1,5 +1,5 @@
 Codex Prism — Optical UI, Wallpaper Studio & Pixel Companions for OpenAI Codex Desktop
-Community Fork / Derivative Modification Notice (Modified: 2026-12-17)
+Community Fork / Derivative Modification Notice (Modified: 2026-12-21)
 Upstream Port: Codex Prism (https://github.com/XiGuaOhh/codex-prism, v0.2.2 by XiGuaOhh)
 Original Upstream Work: Obsidian Prism (https://github.com/RMvdesi/obsidian-prism)
 Copyright (C) 2026 RMvdesi
@@ -24,6 +24,20 @@ On 2026-12-17, Codex Prism Plus v0.2.4 added optional automatic GitHub
 release checks to the service, shared update reminders across windows,
 and a release page link for updates that require a full installer.
 UI package downloads still require user confirmation.
+
+On 2026-12-21, Codex Prism Plus v0.3.0 integrated upstream changes from
+XiGuaOhh/codex-prism v0.3.4 through v0.3.11 (ee0948a): Windows Wallpaper Engine
+support (local video, WebM loop buffering, scene capture, audio control, and
+16 fps adaptive typing/scroll cap), opt-in Windows update recovery (@Ghost1827,
+PR #14), cross-drive Store junction verification (@kanalia7355, PR #9),
+interactive Windows shortcut retry (@walker95478, PR #6), renderer performance
+optimizations (@wmy5555, PR #13), virtual-desktop mascot preservation
+(@jjj-n, PR #2), draft-aware task feedback (@wmy5555, PR #4), single-line
+smooth caret height alignment, cross-window task clock sync, and the
+independent `hideNativeRing` preference (@LHN-xiao-hai-tun, PR #10) alongside
+Plus long-model-name composer pill adaptation, historical JSONL/SQLite usage
+heatmap, 3D test-tube popover, luminous glow borders, automatic update
+checks, and Windows desktop installers.
 
 Modifications recorded on 2026-12-15:
   - Added local rollout token telemetry reader (`src/daemon/token-telemetry.mjs`)
@@ -65,6 +79,22 @@ Obsidian Prism (`https://github.com/RMvdesi/obsidian-prism`) adapted cleanly for
 OpenAI Codex Desktop (Windows MSIX / Electron) starting on 2026-12-14.
 
 Notice of Modification (GPL-3.0 Section 5(a)):
+  - 2026-12-21 (v0.3.11) Adjusted usage layout, typing work and scene playback.
+  - 2026-12-21 (v0.3.10) Added optional Wallpaper Engine support on Windows,
+    local video playback, scene capture, audio controls and bounded WebM buffering.
+  - 2026-12-20 (v0.3.9) Integrated renderer improvements by wmy5555
+    (PR #13) and opt-in Windows update recovery by Ghost1827 (PR #14).
+  - 2026-12-19 (v0.3.8) Fixed smooth caret height in single-line composers.
+  - 2026-12-18 (v0.3.7) Incorporated LHN-xiao-hai-tun's usage capsule
+    improvements (PR #10), scoped readings by conversation and host,
+    and added an independent native ring preference.
+  - 2026-12-18 (v0.3.6) Codex Prism adapted the smooth caret to the
+    empty editor line and restored pet canvases before window focus.
+    Added an opt-in local usage heatmap, draft-aware task feedback,
+    Windows junction handling and manual shortcut recovery.
+  - 2026-12-18 (v0.3.4 and v0.3.5) Revised task feedback, elapsed time
+    and per-conversation state across windows and cached pages.
+  - 2026-12-16 (v0.3.3) Added local shortcut icon preservation and repair.
   - 2026-12-15 (v0.3.2): Separated new chat character ripples
     from video pauses and clarified switch descriptions across the Dock.
   - 2026-12-15 (v0.3.1): Revised scroll scheduling, companion

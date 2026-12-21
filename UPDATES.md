@@ -4,6 +4,8 @@
 
 仅当本版界面能在已发行的 Prism 守护进程和原配置格式上独立运行时才提供界面包。签名附件只允许包含 `src/runtime/bundle-compiler.mjs` 中 `UI_PARTS` 列出的文件。先对比上一版完整安装包，检查文件清单、守护进程、依赖、桌面入口、图片视频资源和签名公钥。如果新版依赖这些部件的变化或必须改写旧版配置结构，请发布完整版本并省略界面附件。
 
+**Plus v0.3.0 只发布完整安装包。** 本版合入 Wallpaper Engine 后台服务与原生采集、Windows 更新后自动恢复、跨盘商店版联接点校验、`hideNativeRing` 新配置项及大量守护进程/平台层改动，无法通过旧版后台热更新独立运行。运行 `npm.cmd run build:exe`，发布两个版本化的 Windows 安装包与 `SHA256SUMS.txt`，省略 `codex-prism-ui.json`。
+
 **Plus v0.2.4 只发布完整安装包。** 自动检查依赖新版守护进程和 `autoCheckUpdates` 配置。运行 `npm.cmd run build:exe`，发布两个版本化的 Windows 安装包与 `SHA256SUMS.txt`，省略 `codex-prism-ui.json`。这样旧版用户手动检查时会看到完整安装提示。下文的签名流程适用于支持界面热更新的版本。
 
 v0.2.1 的完整包增加了可选配置字段。签名界面在 v0.2.0 上通过 `runtime-entry.js` 的 `viewPreferences` 补齐默认值，只把旧版支持的设置发给后台。新增选项与拆分后的冬装和落雪开关通过 `codex-prism:view-v1` 在本机同源窗口同步。此键仅允许布尔值、标题栏样式和预设伙伴列表。完整包首次保存设置时迁移，重置界面时清除。回退到旧版时保持原冬装开关。
