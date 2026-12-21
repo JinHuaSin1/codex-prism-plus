@@ -1,3 +1,6 @@
+/* Codex Prism · GPL-3.0-only · Modified 2026-12-21 by XiGuaOhh for v0.3.11. */
+/* Codex Prism · GPL-3.0-only · Modified 2026-12-21 by XiGuaOhh for Wallpaper Engine support. */
+/* Codex Prism · GPL-3.0-only · Modified 2026-12-20. Rendering optimizations by wmy5555 (#13). */
 /* Codex Prism — Static Image & Live Video Wallpaper Runtime Module
  * Licensed under GPL-3.0-only
  */
@@ -36,11 +39,22 @@
       } else capped ||= capImportedVideo(mediaEl);
     }
 
+    function hintScene() {
+      if (!mediaEl) return;
+      mediaEl.__cpTypingBudget = typing && config.adaptiveFps && !config.inputPriority;
+      mediaEl.__cpScrollBudget = scrolling && config.adaptiveFps && !config.freezeOnScroll;
+    }
     function syncVideoPlayback() {
-      if (mediaEl?.tagName !== 'VIDEO') return;
+      if (!mediaEl) return;
+      hintScene();
       const busy = (typing && config.inputPriority) || (scrolling && config.freezeOnScroll);
       const away = (pauseOnBlur || config.blurSaver) && (doc.hidden || !doc.hasFocus());
-      if (!activeEnabled || busy || away || (config.deepSleep && doc.hidden)) {
+      const paused=!!(!activeEnabled || busy || away || (config.deepSleep && doc.hidden));
+      if (mediaEl.tagName !== 'VIDEO') {
+        mediaEl.__cpPresentationPaused=paused;
+        return;
+      }
+      if (paused) {
         try { mediaEl.pause(); } catch {}
       } else {
         if (!mediaEl.paused) return syncReading();
@@ -107,7 +121,8 @@
       const rootEl = doc.documentElement;
 
       rootEl.style.setProperty('--codex-prism-dim', String((Number(wp.dim ?? 28)) / 100));
-      rootEl.style.setProperty('--codex-prism-blur', `${Number(wp.blur ?? 3)}px`);
+      const blur = Number(wp.blur ?? 3);
+      rootEl.style.setProperty('--codex-prism-blur', `${blur}px`);
       rootEl.style.setProperty('--codex-prism-panel-alpha', String((Number(wp.panelAlpha ?? 56)) / 100));
       rootEl.style.setProperty('--codex-prism-bubble-alpha', String((Number(wp.bubbleAlpha ?? 54)) / 100));
       rootEl.style.setProperty('--codex-prism-conv-overlay', String((Number(wp.convOverlay ?? 18)) / 100));
@@ -128,6 +143,7 @@
 
       const hostLayer = ensureLayer();
       if (!hostLayer) return;
+      hostLayer.toggleAttribute('data-sharp', blur === 0);
       const wantTag = !useScene && ready && currentKind === 'video' ? 'VIDEO' : 'IMG';
       if (!mediaEl || mediaEl.tagName !== wantTag) {
         stopStream();
@@ -303,8 +319,19 @@
       apply,
       setMediaBlob,
       reading(value) { reading=value; syncReading(); },
-      typing(value) { typing = value; if (!disposed) syncVideoPlayback(); },
-      scrolling(value) { scrolling = value; if (!disposed && config.freezeOnScroll) syncVideoPlayback(); },
+      typing(value) {
+        typing = value;
+        if (disposed || !mediaEl) return;
+        // Do not call play/pause on a running wallpaper for an input hint.
+        if (config.inputPriority) syncVideoPlayback();
+        else hintScene();
+      },
+      scrolling(value) {
+        scrolling = value;
+        if (disposed) return;
+        if (config.freezeOnScroll) syncVideoPlayback();
+        else hintScene();
+      },
       get media(){return activeEnabled ? mediaEl : null;},
       getPreviewUrl,
       getKind,

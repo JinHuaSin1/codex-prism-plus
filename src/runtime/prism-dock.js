@@ -128,6 +128,10 @@ function mountPrismDock() {
     host.style.setProperty('--ag-dock-user-width',lastWidth+'px');
     syncDockSpace();
   }
+  function requestEngineGallery() {
+    if (dock?.engineSupport && activeTab === 'wallpaper' && location.pathname === '/index.html' && !win.__codexPrismEnginePanel)
+      sendHost({ type: 'engineGallery' });
+  }
   function setOpen(next,restore=true) {
     if (open===next) return;
     open=next;
@@ -141,6 +145,7 @@ function mountPrismDock() {
       schedulePosition();
       previous=doc.activeElement===host ? null : doc.activeElement;
       render(true);
+      requestEngineGallery();
       panel.focus({preventScroll:true});
     } else {
       dismiss();
@@ -265,6 +270,7 @@ function mountPrismDock() {
     const changed=activeTab!==id;
     activeTab=id;
     render(true);
+    requestEngineGallery();
     main.scrollTop=0;
     rail.querySelector('.is-active')?.focus({preventScroll:true});
     if (changed && moving()) main.animate([{opacity:.3,translate:'0 5px'},{opacity:1,translate:'0 0'}],
@@ -398,11 +404,13 @@ function mountPrismDock() {
       if (views[id] && !config.hiddenTabs.includes(id)) activeTab = id;
       setOpen(true);
       render(true);
+      requestEngineGallery();
     },
     synced(media) {
       if (media && ui.busy) {
         clearTimeout(busyTimer);ui.busy=false;
         if (importing) {
+          win.__codexPrismEnginePanel?.disable();
           ui.filter='local';
           mascot.notify('files-changed');
           importing=false;

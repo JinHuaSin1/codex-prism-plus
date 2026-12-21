@@ -67,7 +67,10 @@ function viewPreferences() {
     try { win.localStorage.removeItem(key); } catch {}
   }
   function reset() {
-    if(sendHost({type:'resetConfig'}))clear();
+    if(sendHost({type:'resetConfig'})){
+      win.__codexPrismEnginePanel?.disable();
+      clear();
+    }
     else dock.offline();
   }
   function save(patch) {
@@ -208,8 +211,9 @@ function boot() {
     styleChanges.observe(doc.head, { childList: true });
     lifetime.signal.addEventListener('abort', () => { hostChanges.disconnect(); styleChanges.disconnect(); });
     listen(reducedQuery, 'change', applyAll);
-    win.__codexPrismApplyHostState = (next, includesMedia) => {
+    win.__codexPrismApplyHostState = (next, includesMedia, engineSupport = false) => {
       if (disposed || !next) return false;
+      dock.engineSupport = engineSupport === true;
       const { _revision, _thumbs, ...settings } = next;
       if (_thumbs) thumbs = _thumbs;
       config = preferences.receive(settings);

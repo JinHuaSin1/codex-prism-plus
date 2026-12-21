@@ -19,6 +19,9 @@ test('older settings preserve the linked image and do not turn on a wallpaper', 
   assert.equal(cfg.mascot.species,'whale');
   assert.equal(cfg.mascot.size,'sm');
   assert.equal(cfg.mascot.group,'pair');
+  assert.equal(cfg.hideNativeRing,false);
+  assert.equal(normalizeConfig({hideNativeRing:true}).hideNativeRing,true);
+  assert.equal(normalizeConfig({hideNativeRing:'true'}).hideNativeRing,false);
   assert.deepEqual(normalizeConfig(cfg),cfg);
   assert.deepEqual(normalizeConfig(null),createDefaultConfig());
   assert.deepEqual(createDefaultConfig(),JSON.parse(fs.readFileSync(new URL('../config.example.json',import.meta.url))));

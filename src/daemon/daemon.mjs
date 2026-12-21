@@ -8,6 +8,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createEngine } from './wallpaper-engine/service.mjs';
+import { recovery } from './update-recovery.mjs';
 import { CdpSession, HOST_BINDING_NAME, listEligiblePages } from '../cdp/transport.mjs';
 import {
   ALLOWED_IMAGE_MIMES,
@@ -101,6 +103,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
 
   let stopping = false;
   const sessions = new Map(); // targetId -> { session, pushedRevision, pushedMediaKey }
+  const engine = createEngine(paths.root);
   const uploads = new WeakMap();
   let lastEndpoint = '', lastBundle, lastState = '', stateTime = 0;
   function report(state) {
@@ -133,6 +136,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
     } catch { iconRepair='failed'; }
     if(!stopping)notify(updater.state());
   }
+  const recover = recovery(msg => appendLog(msg, homeDir));
   let lastBareCheckAt = 0;
   let bareCodexRunning = false;
   let configRev = '';
@@ -219,7 +223,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
     const payloadCfg = { ...cfg, _revision: rev };
     if (forceMedia || entry.libraryKey !== libraryKey) payloadCfg._thumbs = readPreviews(cfg.wallpaper, homeDir);
     const applied=await session.evaluate(
-      `window.__codexPrismApplyHostState && window.__codexPrismApplyHostState(${JSON.stringify(payloadCfg)}, ${JSON.stringify(needMedia)})`,
+      `window.__codexPrismApplyHostState && window.__codexPrismApplyHostState(${JSON.stringify(payloadCfg)}, ${JSON.stringify(needMedia)}, ${process.platform==='win32' && entry.mainWindow===true})`,
       { awaitPromise: true, timeoutMs: 15000 }
     );
     if(applied!==true)throw Error('Renderer did not accept Prism state');
@@ -261,6 +265,8 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
       return;
     }
     if (!entry.ready) return;
+    if (type === 'engineGallery' && entry.mainWindow) return void engine.open(entry);
+    if (type === 'enginePreferences') return engine.save(entry, msg);
     if (type==='uiUpdate' || type==='repairShortcutIcon') {
       if(!stopping && !entry.attaching && !entry.session.closed && msg.access===UPDATE_ACCESS) {
         if(type==='repairShortcutIcon')void repairIcon();
@@ -400,6 +406,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
     if (stopping) return;
     stopping = true;
     clearInterval(telemetryTimer);
+    await engine.stop();
     appendLog(`Daemon stopping (${reason})`, homeDir);
     for (const entry of sessions.values()) {
       try {
@@ -472,6 +479,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
         try {
           const info = await probeCodexPackage({ force: true });
           bareCodexRunning = Boolean(info?.bareCodexRunning);
+          recover(info);
         } catch {
           bareCodexRunning = false;
         }
@@ -486,6 +494,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
         bareCodexRunning,
       });
     } else {
+      recover({ ok: true });
       bareCodexRunning = false;
       try {
         const pages = await listEligiblePages(endpoint.port);
@@ -502,6 +511,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
               session.onBinding(payload=>handleBindingPayload(entry,payload));
               sessions.set(page.id,entry);
             }
+            entry.mainWindow = new URL(page.url).pathname === '/index.html';
             const live=await entry.session.evaluate(WINDOW_STATUS,{timeoutMs:3000});
             if(live==='skip' || live==='pending'){
               entry.ready=false;
@@ -517,6 +527,7 @@ export async function runDaemon({ homeDir = os.homedir() } = {}) {
             if (cfg.enabled && cfg.homeHeatmap && entry.telemetryCtx?.isHome) await pushHeatmap(entry, false);
             entry.ready=true;
             ready.push(entry);
+            if (entry.mainWindow && cfg.enabled && cfg.wallpaper.enabled) engine.attach(entry);
           } catch(err){
             complete=false;
             entry?.session.close();

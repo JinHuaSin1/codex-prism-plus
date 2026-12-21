@@ -305,6 +305,7 @@ function wallpaperView(ui) {
       : thumbs[key] || (!media.mime.startsWith('video/') && paper.getPreviewUrl(key));
     const tile = el('div',featured ? 'scene-tile featured-video' : 'scene-tile');
     const apply = () => {
+      win.__codexPrismEnginePanel?.disable();
       const recent = [key,...wp.recent.filter(x=>x!==key)].slice(0,12);
       if (featured && selected && !paper.getPreviewUrl(key)) {
         if (!ui.busy && sendHost({type:'requestSync'})) ui.loading();
@@ -352,9 +353,10 @@ function wallpaperView(ui) {
   ];
 }
 function motionView(ui) {
-  function option(key,label,hint) {
+  function option(key,label,hint,track=true) {
     const control=toggle(label,config[key],v=>patchConfig({[key]:v}),hint);
-    control.dataset.setting=key;
+    if(track)control.dataset.setting=key;
+    control.dataset.focus=key;
     return el('div','cp-motion-option',el('div','',el('strong','',label),note(hint)),control);
   }
   const previews=el('div','tricks task-previews');
@@ -394,8 +396,9 @@ function motionView(ui) {
       option('taskFlow',text('任务流光','Task glow'),
         text('任务开始或完成时，输入框边缘会闪过一道光。','A light runs around the input box when a task starts or finishes.')),
       option('taskIsland',text('灵动岛','Task island'),
-        text('在窗口顶部显示任务进度、耗时、轮次和工具执行步数，以及已报告的文件数与测试结果。','Show progress, elapsed time, turns, tool steps and any reported file counts or test results at the top.')),
+        text('在窗口顶部显示任务进度、耗时（支持切换会话与独立窗口续计）、轮次和工具执行步数，以及已报告的文件数与测试结果。','Show progress, elapsed time across chats and windows, turns, tool steps and any reported file counts or test results at the top.')),
       option('tokenStats',text('Token 统计与实体试管','Token stats & test tube'),text('在输入框底栏显示速率、缓存和上下文占比，点击展开实体试管面板。','Show speed, cache and context usage in the composer bar with a test-tube popover.')),
+      option('hideNativeRing',text('隐藏原生上下文圆环','Hide native context ring'),text('隐藏 Codex 自带的上下文圆环，仅保留 Prism 底栏 Token 统计。','Hide the native Codex context ring and keep the Prism token bar.'),false),
       option('homeHeatmap',text('首页用量热力图','Home usage heatmap'),text('在首页展示按周排列的本机 Token 热力图、活跃天数与模型统计。','Show weekly local token heatmap, active days and model breakdown on the Home view.')),
       option('petWorkbench',text('桌宠工作台','Pet workbench'),
         text('写代码、测试或等待确认时，桌宠会换上对应的道具。','Pets use different props for coding, testing and approval requests.')),
@@ -418,7 +421,7 @@ function motionView(ui) {
       option('freezeOnScroll',text('滚动时暂停视频','Pause video while scrolling'),
         text('滚动正文或左栏时定格，停稳后续播。开启自适应帧率时，快速划过左栏也会定格。','Hold the video while scrolling a chat or the sidebar. With adaptive frame rate on, fast sidebar sweeps also pause it.')),
       option('blurSaver',text('切换窗口时暂停动效','Pause effects on blur'),
-        text('要让后台视频继续播放，请同时关闭此项和「壁纸 → 失焦时暂停视频」。','Pause video and lighting when switching windows. To keep video playing, also turn off Pause video on blur in Gallery.')),
+        text('暂停视频和光效，任务进度照常更新。要让后台视频继续播放，请同时关闭此项和「壁纸 → 失焦时暂停视频」。','Pause video and lighting while task progress stays live. To keep video playing, also turn off Pause video on blur in Gallery.')),
       option('inputPriority',text('打字时暂停视频','Pause video while typing'),
         text('打字或选词结束约 0.3 秒后续播。新对话的字符波纹保持动态。','Pause video and defer glass updates during typing and IME composition. Video resumes after about 0.3 s. New chat ripples keep moving.'))),
     card(heading(text('性能','Performance')),

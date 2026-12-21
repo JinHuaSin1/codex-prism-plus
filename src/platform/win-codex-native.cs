@@ -6,6 +6,7 @@ using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 public static class CodexPrismNative {
     public const string ThemeArguments = "--remote-debugging-port=0 --remote-debugging-address=127.0.0.1";
@@ -85,6 +86,30 @@ public static class CodexPrismNative {
         }
     }
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern SafeFileHandle CreateFileW(string name, uint access, FileShare share, IntPtr security, uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder name, uint capacity, uint flags);
+
+    // Store apps on another volume can have two different DOS paths. Resolve
+    // both through read-only metadata handles into the same volume GUID namespace.
+    static string FinalImageName(string file) {
+        using (var handle = CreateFileW(file, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+            if (handle.IsInvalid) return null;
+            var name = new StringBuilder(32768);
+            uint n = GetFinalPathNameByHandleW(handle, name, (uint)name.Capacity, 1);
+            return n > 0 && n < name.Capacity ? name.ToString() : null;
+        }
+    }
+
+    public static bool MatchesPackageImage(string root, string image) {
+        if (String.IsNullOrEmpty(root) || String.IsNullOrEmpty(image)) return false;
+        string expected = Path.Combine(root, relativeExecutable);
+        if (String.Equals(expected, image, StringComparison.OrdinalIgnoreCase)) return true;
+        string actual = FinalImageName(image);
+        return actual != null && String.Equals(actual, FinalImageName(expected), StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool IsOfficialProcess(uint pid, string family) {
         if (pid == 0 || String.IsNullOrEmpty(family)) return false;
         if (!String.Equals(PackageFamily(pid), family, StringComparison.OrdinalIgnoreCase)) return false;
@@ -100,7 +125,7 @@ public static class CodexPrismNative {
             var path = new StringBuilder(32768);
             length = 32768;
             return QueryFullProcessImageName(handle, 0, path, ref length)
-                && String.Equals(Path.Combine(root.ToString(), relativeExecutable), path.ToString(), StringComparison.OrdinalIgnoreCase);
+                && MatchesPackageImage(root.ToString(), path.ToString());
         } finally {
             CloseHandle(handle);
         }

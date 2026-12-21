@@ -108,7 +108,7 @@ function createTokenStream() {
 function mountTokenStats() {
   let box = null, activePane = null, footer = null, pill = null, popover = null;
   let open = false, data = null, lastRenderKey = '';
-  let resizeObs = null, posFrame = 0, copyTimer = 0;
+  let resizeObs = null, obsTargets = new Set(), posFrame = 0, copyTimer = 0;
   let copied = false;
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -302,6 +302,19 @@ function mountTokenStats() {
     return svg;
   }
 
+  function syncLayoutObservers(trailing) {
+    if (!resizeObs) resizeObs = new ResizeObserver(() => { updateCompactClass(); if (open) schedulePosition(); });
+    const modelBtn = box?.querySelector('[data-selected-reasoning-effort],[data-composer-navigation-target="reasoning"]');
+    const nextTargets = new Set([box, footer, trailing, modelBtn].filter(Boolean));
+    for (const target of obsTargets) {
+      if (!nextTargets.has(target)) resizeObs.unobserve(target);
+    }
+    for (const target of nextTargets) {
+      if (!obsTargets.has(target)) resizeObs.observe(target);
+    }
+    obsTargets = nextTargets;
+  }
+
   function ensurePill() {
     if (!box?.isConnected || !config.enabled || !config.tokenStats) {
       removePill();
@@ -311,6 +324,7 @@ function mountTokenStats() {
     const nextFooter = trailing?.parentElement;
     if (!nextFooter) return null;
     if (pill && pill.parentElement === nextFooter && pill.nextElementSibling === trailing) {
+      syncLayoutObservers(trailing);
       return pill;
     }
     removePill();
@@ -328,8 +342,7 @@ function mountTokenStats() {
       togglePopover(!open);
     });
     footer.insertBefore(pill, trailing);
-    if (!resizeObs) resizeObs = new ResizeObserver(() => { updateCompactClass(); if (open) schedulePosition(); });
-    resizeObs.observe(box);
+    syncLayoutObservers(trailing);
     updateCompactClass();
     return pill;
   }
@@ -337,11 +350,32 @@ function mountTokenStats() {
   function updateCompactClass() {
     if (!pill || !box?.isConnected) return;
     const w = box.getBoundingClientRect().width;
-    setAttr(pill, 'data-compact', w < 560 ? 'tight' : w < 670 ? 'mid' : null);
+    let avail = Infinity;
+    const trailing = footer?.isConnected ? box.querySelector('[data-composer-trailing-controls]') : null;
+    if (trailing) {
+      const tr = trailing.getBoundingClientRect();
+      if (tr.width > 0 && tr.height > 0) {
+        let leftRight = footer.getBoundingClientRect().left;
+        const leftCtrls = footer.querySelectorAll('button,[role="button"],[aria-haspopup],[data-composer-leading-controls] button');
+        for (const ctrl of leftCtrls) {
+          if (ctrl === pill || pill.contains(ctrl) || trailing.contains(ctrl)) continue;
+          const cr = ctrl.getBoundingClientRect();
+          if (!cr.width || !cr.height || cr.bottom <= tr.top || cr.top >= tr.bottom) continue;
+          if (cr.left + cr.width / 2 < tr.left && cr.right > leftRight) leftRight = cr.right;
+        }
+        const modelBtn = box.querySelector('[data-selected-reasoning-effort],[data-composer-navigation-target="reasoning"]');
+        const squeeze = modelBtn && modelBtn.scrollWidth > modelBtn.clientWidth + 2
+          ? modelBtn.scrollWidth - modelBtn.clientWidth : 0;
+        avail = tr.left - leftRight - 10 - squeeze;
+      }
+    }
+    const compact = (w < 560 || avail < 128) ? 'tight' : (w < 670 || avail < 205) ? 'mid' : null;
+    setAttr(pill, 'data-compact', compact);
   }
 
   function removePill() {
     resizeObs?.disconnect();
+    obsTargets.clear();
     pill?.remove();
     pill = null;
     footer = null;

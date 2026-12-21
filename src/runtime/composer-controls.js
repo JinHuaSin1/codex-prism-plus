@@ -46,14 +46,18 @@ function mountComposerControls(onPicker) {
       box.querySelector('[aria-label^="上下文用量"],[aria-label^="Context usage" i],[data-context-usage]');
     if (meter!==trigger) {
       meter?.removeAttribute('data-cp-context');
+      meter?.removeAttribute('data-cp-context-source');
       meter=trigger;
     }
     const label=meter?.getAttribute('aria-label') || '';
     const percentage=label.match(/(\d{1,3}(?:[.,]\d+)?)\s*[%％]/);
     const usage=percentage ? Math.min(100,Number(percentage[1].replace(',','.'))) : null;
     const band=usage>=92?'high':usage>=80?'near':'normal';
-    if (meter) setAttr(meter,'data-cp-context',band);
-    const current=usage==null ? null : (meter.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean)
+    if (meter) {
+      setAttr(meter,'data-cp-context',band);
+      setAttr(meter,'data-cp-context-source',config.hideNativeRing?'prism':null);
+    }
+    const current=usage==null || !meter ? null : (meter.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean)
       .map(id=>doc.getElementById(id)).find(n=>n?.matches('[role="tooltip"]:not([hidden])')) || null;
     // Read expansion from the current box so dismissed or replaced triggers
     // (including keyboard-opened permissions) cannot leave the optics on hold.
@@ -185,6 +189,7 @@ function mountComposerControls(onPicker) {
     changes.disconnect();resize.disconnect();
     box?.removeEventListener('focusin',focus);
     meter?.removeAttribute('data-cp-context');
+    meter?.removeAttribute('data-cp-context-source');
     clearRail();unmarkTip();
     box=meter=strip=null;expanded=false;
   }
@@ -199,5 +204,5 @@ function mountComposerControls(onPicker) {
     box.addEventListener('focusin',focus);
     update();
   }
-  return {apply,scrollHold,destroy:release};
+  return {apply,scrollHold,sync(){if(box?.isConnected && !disposed)schedule();},destroy:release};
 }

@@ -1,8 +1,10 @@
+/* Codex Prism · GPL-3.0-only · Modified 2026-12-21 by XiGuaOhh for Wallpaper Engine support. */
 /**
  * Codex Prism — Lightweight Loopback CDP WebSocket Session (Zero External Dependencies)
- * Strict CDP method allowlist: Page.*, Runtime.*
+ * General Page/Runtime allowlist plus a private local wallpaper file bridge.
  * Licensed under GPL-3.0-only
  */
+import { checkedMovie } from '../daemon/wallpaper-engine/library.mjs';
 import { isEligibleCodexTarget } from './target-filter.mjs';
 
 const ALLOWED_CDP_METHODS = new Set([
@@ -108,6 +110,10 @@ export class CdpSession {
     if (!ALLOWED_CDP_METHODS.has(method)) {
       throw new Error(`Disallowed CDP method: ${method}`);
     }
+    return this.#request(method, params, timeoutMs);
+  }
+
+  #request(method, params = {}, timeoutMs = 8000) {
     if (this.closed || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
       return Promise.reject(new Error('CDP socket is not open'));
     }
@@ -133,6 +139,48 @@ export class CdpSession {
       throw new Error(detail);
     }
     return res?.result?.value;
+  }
+
+  // Only a detached input in a separate JS world may receive a catalog video.
+  // Return an anonymous Blob URL, never the File, filename or path.
+  async wallpaperURL(item) {
+    const {
+      frameTree: { frame },
+    } = await this.#request('Page.getFrameTree');
+    if (
+      !isEligibleCodexTarget({ type: 'page', url: frame.url, webSocketDebuggerUrl: this.wsUrl }) ||
+      new URL(frame.url).pathname !== '/index.html'
+    )
+      throw Error('Not a Prism main window');
+    const { executionContextId: contextId } = await this.#request('Page.createIsolatedWorld', {
+      frameId: frame.id,
+      worldName: 'CodexPrismWallpaper',
+    });
+    if (!contextId) throw Error('Missing wallpaper context');
+    const { result } = await this.send('Runtime.evaluate', {
+      contextId,
+      expression: 'Object.assign(document.createElement("input"),{type:"file"})',
+      silent: true,
+    });
+    const objectId = result?.objectId;
+    if (!objectId) throw Error('Missing wallpaper input');
+    try {
+      const { file, size, mime } = await checkedMovie(item);
+      await this.#request('DOM.setFileInputFiles', { objectId, files: [file] });
+      const reply = await this.#request('Runtime.callFunctionOn', {
+        objectId,
+        arguments: [{ value: size }, { value: mime }],
+        returnByValue: true,
+        silent: true,
+        functionDeclaration:
+          'function(size,type){const f=this.files[0];if(!this.isConnected && f && f.size===size)return URL.createObjectURL(f.slice(0,size,type))}',
+      });
+      const url = reply.result?.value;
+      if (typeof url !== 'string' || !url.startsWith('blob:')) throw Error('Missing video URL');
+      return url;
+    } finally {
+      await this.#request('Runtime.releaseObject', { objectId }).catch(() => {});
+    }
   }
 
   async ensureBinding() {

@@ -40,6 +40,7 @@
   "taskIsland": true,
   "petWorkbench": true,
   "tokenStats": true,
+  "hideNativeRing": false,
   "tokenStyle": "tube",
   "tokenWarnAt": 80,
   "homeHeatmap": true,

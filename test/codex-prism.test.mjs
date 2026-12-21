@@ -403,3 +403,24 @@ test('gate CLI checks the tree even through a directory junction', t=>{
   assert.equal(report.ok,true);
   assert.ok(report.checkedFiles>0);
 });
+
+test('merged v0.3.0 runtime integrates hideNativeRing, Wallpaper Engine hooks, task clocks and Plus telemetry', () => {
+  const cfg = normalizeConfig({ hideNativeRing: true, tokenStats: true, homeHeatmap: true });
+  assert.equal(cfg.hideNativeRing, true);
+  const { version, script } = compileRuntimeBundle(cfg);
+  assert.match(version, /^[0-9a-f]{12}$/);
+  assert.doesNotThrow(() => new Function(script));
+  for (const symbol of [
+    'hideNativeRing',
+    'data-cp-context-source',
+    'engineGallery',
+    'engineSupport',
+    '__codexPrismEnginePanel',
+    'mountTaskClocks',
+    'refreshProgress',
+    'mountTokenStats',
+    'mountHomeHeatmap',
+  ]) {
+    assert.equal(script.includes(symbol), true, `Missing merged runtime symbol: ${symbol}`);
+  }
+});

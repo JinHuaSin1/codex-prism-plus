@@ -1,5 +1,6 @@
+# Codex Prism · GPL-3.0-only · Modified 2026-12-20. Windows update recovery by Ghost1827 (#14).
 param(
-  [ValidateSet('probe', 'launch', 'verify-port')]
+  [ValidateSet('probe', 'launch', 'recovery-launch', 'verify-port')]
   [string]$Action = 'probe',
   [int]$Port = 0
 )
@@ -44,7 +45,18 @@ try {
   }
 
   if ($Action -eq 'probe') {
+    $attempt = ''
+    if ($mainCount -gt 0 -and $detectedPort -eq 0) {
+      $exe = [IO.Path]::GetFullPath((Join-Path $pkg.InstallLocation $app.Executable))
+      $name = [IO.Path]::GetFileName($exe)
+      foreach ($p in (Get-CimInstance Win32_Process -Filter "Name='$name'" -ErrorAction SilentlyContinue)) {
+        if ([CodexPrismNative]::IsOfficialProcess([uint32]$p.ProcessId, $family) -and $p.CommandLine -notmatch '--type=' -and $p.CommandLine -match '\s--codex-update-attempt=([a-f0-9-]{36})(?:\s|$)') {
+          $attempt = $Matches[1]
+        }
+      }
+    }
     Emit-Json @{
+      updateAttempt = $attempt
       ok = $true
       installed = $true
       packageFamily = $family
@@ -69,6 +81,31 @@ try {
       verified = $verified
       packageFamily = $family
       port = $Port
+    }
+    exit 0
+  }
+
+  if ($Action -eq 'recovery-launch') {
+    if ($mainCount -gt 0 -or $detectedPort -gt 0) {
+      Emit-Json @{
+        ok = $true
+        action = 'skipped_existing'
+        bareCodexRunning = ($mainCount -gt 0 -and $detectedPort -eq 0)
+        activePort = $detectedPort
+        packageFamily = $family
+        version = [string]$pkg.Version
+      }
+      exit 0
+    }
+    $pidLaunched = [CodexPrismNative]::Launch($appId, [CodexPrismNative]::ThemeArguments)
+    Emit-Json @{
+      ok = $true
+      action = 'launched_with_cdp'
+      launchedPid = $pidLaunched
+      bareCodexRunning = $false
+      activePort = 0
+      packageFamily = $family
+      version = [string]$pkg.Version
     }
     exit 0
   }

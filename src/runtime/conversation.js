@@ -1,4 +1,6 @@
-/* Codex Prism · GPL-3.0-only · 2026-12-14
+/* Codex Prism · GPL-3.0-only · Modified 2026-12-21 by XiGuaOhh for v0.3.11. */
+/* Codex Prism · GPL-3.0-only · Modified 2026-12-20. Rendering optimizations by wmy5555 (#13). */
+/* Codex Prism · GPL-3.0-only · 2026-12-14 · Modified 2026-12-18
  * Bind the upstream horizon, ripple field and pointer optics to visible Codex
  * surfaces. Never replace transcript nodes or animate historical turns. */
 function mountConversation() {
@@ -18,6 +20,7 @@ function mountConversation() {
     away = next;
     setAttr(de,'data-codex-prism-win-blur',away?'1':null);
     if (away) {
+      feedback.stopFlow();
       cancelAnimationFrame(frameId); frameId=wakeUntil=0;
       rim?.cancelPendingRaf();
     } else if (!sleeping) resume();
@@ -36,16 +39,19 @@ function mountConversation() {
   },()=>scrolled);
   const pacer=createFramePacer();
   const glass = mountLiquidGlass(pacer,()=>typing || scrolled);
-  const feedback=mountTaskFeedback();
+  const feedback=mountTaskFeedback(()=>away);
   const historyWindow=mountHistoryWindow(()=>{
     if(!rim || sleeping || disposed)return;
     rimDirty=true;
     if(!paused())syncRim();
   });
   const controls = mountComposerControls(open => { pickerOpen = open; hold(180); });
-  const tasks = mountTaskSignals(scheduleScan);
+  let taskTimer=0;
+  const tasks = mountTaskSignals(scheduleTaskScan);
   const liveBlock = '[data-live-response-surface] :is(p,li,pre,h1,h2,h3), [data-response-update-host]';
-  const watchFor = composerSel + ', ' + titlebarSel + ', [data-user-message-bubble], [data-app-shell-main-surface], [data-live-response-surface], [data-response-update-thread], ' + taskMarkers;
+  const watchFor = composerSel + ', ' + titlebarSel + ', [data-user-message-bubble], [data-app-shell-main-surface], [data-live-response-surface], [data-response-update-thread], ' + taskMarkers + ',' + taskKeyNode;
+  const watchWithDetails = watchFor + ',' + taskDetails;
+  const removedWithDetails = taskApproval + ',' + taskDetails;
   const active = new Set();
   const resize = new ResizeObserver(scheduleScan);
   const observed = new Set();
@@ -80,7 +86,6 @@ function mountConversation() {
       });
     }
     rim.rescanNow();
-    rim.mountNewBoxes();
   }
   // The home field keeps a slow clock of its own. Typing and sidebar
   // traversal may cancel the full scene without cancelling the next glyph.
@@ -184,7 +189,11 @@ function mountConversation() {
   function endScroll(){
     if(!scrolled)return;
     settle.cancel();
+    clearTimeout(taskTimer);taskTimer=0;
     scrolled=false;
+    // A pending task may have ended while the window lost focus. Finish
+    // reconciliation even when the decorative renderers must stay paused.
+    if(pendingScan)scheduleScan();
     scrollingList=false;
     syncDrift();
     if(inChat){
@@ -203,8 +212,7 @@ function mountConversation() {
     const remaining=holdUntil-performance.now();
     if(remaining>1){idleTimer=setTimeout(resume,remaining);return;}
     if(paused()) return;
-    if(pendingScan) scheduleScan();
-    else if(rimDirty) syncRim();
+    if(!pendingScan && rimDirty) syncRim();
     if(needsPaint) wake();
   }
   function beginScroll(chat,hover=false){
@@ -347,6 +355,7 @@ function mountConversation() {
     focused = !!composer?.contains(doc.activeElement);
     feedback.apply(composer,pane,task);
     controls.apply(composer);
+    controls.sync();
     tokenStats?.apply(composer,pane);
     homeHeatmap?.apply(composer,pane,home);
     glass.apply(composer);
@@ -366,18 +375,47 @@ function mountConversation() {
     if (scrolled && composer?.isConnected) {pendingScan=true;return;}
     if (!rescanId && !disposed) rescanId = requestAnimationFrame(scan);
   }
+  // Continuous scrolling can last longer than a whole task. Coalesce only
+  // its signals here, leaving geometry and history maintenance for endScroll.
+  function scheduleTaskScan(){
+    scheduleScan();
+    if(!scrolled || taskTimer || disposed || sleeping || doc.hidden)return;
+    taskTimer=setTimeout(()=>{
+      taskTimer=0;
+      if(!scrolled || disposed || sleeping || doc.hidden || !composer?.isConnected ||
+          !pane?.isConnected || inactiveSurface(composer))return;
+      feedback.apply(composer,pane,tasks.refresh(composer,pane));
+    },90);
+  }
   const observer = new MutationObserver(changes => {
     if (disposed || !config.enabled) return;
+    const details = needsTaskDetails();
+    const added = details ? watchWithDetails : watchFor;
+    const removed = details ? removedWithDetails : taskApproval;
     let count = 0;
     for (const change of changes) {
+      // Replacing a text node cannot add controls or change turn identity.
+      // Keep the existing deferred geometry pass while scrolling.
+      if (!scrolled && change.type==='childList' &&
+          (!details || (typing && composer?.contains(change.target) && change.target.closest?.(editorSel))) &&
+          change.addedNodes.length<=1 && change.removedNodes.length<=1 &&
+          change.addedNodes[0]?.nodeType!==1 && change.removedNodes[0]?.nodeType!==1) continue;
+      if(!details && (change.attributeName==='data-tool-kind' || change.attributeName==='data-test-status' ||
+          change.attributeName==='data-changed-file-count'))continue;
+      if(change.attributeName==='data-app-action-sidebar-thread-selected') continue;
       // Virtualized navigation rows never contain a conversation surface.
       if (change.target.closest?.(sidebarSurface)) continue;
+      // Cached pages reconcile when activated. Their background task traffic
+      // must not run the foreground layout or approval checks.
+      if(change.attributeName!=='data-app-shell-active-page' &&
+          change.target.closest?.('[data-app-shell-active-page="false"]'))continue;
       // One reconciliation after a burst of recycled turns. Don't walk each
       // newly added subtree for markers that cannot be painted mid-scroll.
       if(scrolled && change.type==='childList' && composer?.isConnected &&
           change.target.closest?.('[data-app-action-timeline-scroll]') &&
           !composer.contains(change.target) && !change.target.closest('[data-thread-scroll-footer]')){
         pendingScan=rimDirty=true;
+        if(!taskTimer && tasks.affectsTask(change))scheduleTaskScan();
         if(config.longChat && !change.target.closest('[data-turn-transcript]'))historyWindow.dirty();
         continue;
       }
@@ -387,8 +425,10 @@ function mountConversation() {
           historyWindow.dirty();
           dock?.schedulePosition();
         }
-        if (change.attributeName !== 'aria-label' || (streaming && change.target.closest('[data-turn-summary-slot],[data-turn-disclosure-button]')) || (composer?.contains(change.target) &&
-            (change.target.matches(stopControl) || (streaming && change.target.matches('button'))))) scheduleScan();
+        // The last layout pass can predate a task started during auto-scroll.
+        // Follow that task even when a reused button leaves the control set.
+        if (change.attributeName !== 'aria-label' || (details && tasks.active && change.target.closest('[data-turn-summary-slot],[data-turn-disclosure-button]')) || (composer?.contains(change.target) &&
+            (change.target.matches(taskControls) || (tasks.active && change.target.matches('button'))))) scheduleTaskScan();
         continue;
       }
       if(config.longChat && pane && change.removedNodes.length && !change.target.closest?.('[data-turn-transcript],'+composerSel)) {
@@ -397,17 +437,17 @@ function mountConversation() {
           historyWindow.dirty();scheduleScan();break;
         }
       }
-      if(streaming && (change.target.closest?.('[data-activity-text-slot]') ||
-        (change.removedNodes.length && [...change.removedNodes].some(n=>n.nodeType===1 && n.matches(taskDetails)))))scheduleScan();
+      if(streaming && ((details && change.target.closest?.('[data-activity-text-slot]')) ||
+        (change.removedNodes.length && [...change.removedNodes].some(n=>n.nodeType===1 && n.matches(removed)))))scheduleTaskScan();
       if (composer && (!composer.isConnected || (composer.contains(change.target) &&
-          [...change.removedNodes].some(node=>node.nodeType===1 && (node.matches(stopControl) || node.querySelector(stopControl)))))) scheduleScan();
+          [...change.removedNodes].some(node=>node.nodeType===1 && (node.matches(taskControls) || node.querySelector(taskControls)))))) scheduleTaskScan();
       for (const el of change.addedNodes) {
         if (el.nodeType !== 1 || el.matches('canvas,.cp-smooth-caret,.cp-atmosphere,#codex-prism-mascot-host,.cp-token-pill,.cp-token-popover,.cp-home-heatmap,.cp-hm-tooltip') || el.closest('#codex-prism-mascot-host,.cp-token-pill,.cp-token-popover,.cp-home-heatmap,.cp-hm-tooltip')) continue;
-        if (el.matches(watchFor) || el.querySelector(watchFor)) {
+        if (el.matches(added) || (el.firstElementChild && el.querySelector(added))) {
           if (el.matches(titlebarSel) || el.querySelector(titlebarSel)) dock?.schedulePosition();
           if(config.longChat && (el.hasAttribute('data-turn-transcript') || el.querySelector('[data-turn-transcript]')))historyWindow.dirty();
           if(el.matches('[data-user-message-bubble]') || el.querySelector('[data-user-message-bubble]')) rimDirty=true;
-          scheduleScan();
+          if(scrolled && (composer?.contains(el) || tasks.affectsTask(change)))scheduleTaskScan();else scheduleScan();
         }
         if (moving() && !config.reduceCodexMotion && !paused() && streaming && count < 4 && el.matches(liveBlock) && pane?.contains(el) && !el.closest('[data-app-shell-active-page="false"]')) {
           animate(el,[{opacity:.35,translate:'0 3px'},{opacity:1,translate:'0 0'}],
@@ -418,9 +458,9 @@ function mountConversation() {
     }
   });
   const observe=()=>observer.observe(host, {childList:true,subtree:true,attributes:true,
-    attributeFilter:['data-app-shell-active-page','aria-label','data-composer-placement','data-stop-response','data-turn-status',
+    attributeFilter:['data-app-action-sidebar-thread-selected','data-app-shell-active-page','aria-label','data-composer-placement','data-stop-response','data-turn-status',
       'data-final-response','data-turn-error','data-response-error','data-tool-kind','data-test-status','data-changed-file-count',
-      'data-approval-pending','data-approval-request','data-approval-prompt']});
+      'data-approval-pending','data-approval-request','data-approval-prompt','data-content-search-turn-key','data-turn-id']});
   observe();
   listen(doc,'pointermove',onPointer,{passive:true});
   listen(doc,'pointerdown', ev => {
@@ -449,7 +489,8 @@ function mountConversation() {
   function prioritize(ev) {
     if (!composer?.contains(ev.target)) return;
     if (ev.type==='input') hold(180);
-    if (!config.inputPriority || !ev.target.closest?.(editorSel)) return;
+    // Delay lens regeneration and decorative work independently of video pause.
+    if ((!config.inputPriority && !config.adaptiveFps) || !ev.target.closest?.(editorSel)) return;
     if (ev.type==='compositionstart') composing=true;
     if (ev.type==='compositionend') composing=false;
     if (!typing) {
@@ -470,6 +511,7 @@ function mountConversation() {
   listen(win,'focus',()=>{focusBudget();scheduleScan();});
   function release() {
     cancelAnimationFrame(rescanId);rescanId=0;
+    clearTimeout(taskTimer);taskTimer=0;
     endTyping(); clearTimeout(idleTimer);idleTimer=holdUntil=0;endScroll();
     resize.disconnect();observed.clear();observer.disconnect();
     for(const anim of active)anim.cancel();
@@ -482,13 +524,14 @@ function mountConversation() {
   }
   function refresh() {
     readingClock.apply();
-    if (!config.enabled || !config.inputPriority) endTyping();
+    if (!config.enabled || (!config.inputPriority && !config.adaptiveFps)) endTyping();
     focusBudget();
     const hidden=config.enabled && config.deepSleep && doc.hidden;
     if(hidden) {
       if(!sleeping){
         sleeping=true;
-        release();mascot.destroy();caret.destroy();
+        // The mascot rig reclaims its canvases while retaining the stack and habitat.
+        release();caret.destroy();
       }
       return;
     }
