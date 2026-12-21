@@ -34,8 +34,8 @@
   - 优先合并本地 `%USERPROFILE%\.codex\sessions\**\*.jsonl` 与只读查询 `%USERPROFILE%\.codex\state_*.sqlite` 历史会话，并在 `%USERPROFILE%\.codex-prism\heatmap-cache.json` 持久化增量缓存。
 - **Windows 单文件桌面安装包 / 管理器**：
   - 预编译安装包可在 [本分支 Releases](https://github.com/JinHuaSin1/codex-prism-plus/releases) 下载，或在仓库目录运行 `npm.cmd run build:exe`（仅使用 Windows 自带 `.NET Framework csc.exe`，零第三方打包依赖），即可在 `dist/` 生成两个单文件图形安装器：
-    - `CodexPrism-v0.3.0-Setup-Standalone.exe`（独立版，内置 Node.js，推荐）
-    - `CodexPrism-v0.3.0-Setup-Lite.exe`（轻量版，使用系统已安装的 Node.js 22 或更高版本）
+    - `CodexPrism-v0.3.1-Setup-Standalone.exe`（独立版，内置 Node.js，推荐）
+    - `CodexPrism-v0.3.1-Setup-Lite.exe`（轻量版，使用系统已安装的 Node.js 22 或更高版本）
   - 支持自选安装目录、一键安装/更新、一键启动 `Codex (Prism)`、状态诊断、停止后台与保留/清理壁纸卸载，并在开始菜单提供轻量「Codex Prism 管理」面板。
 
 ### 新增功能预览
@@ -50,9 +50,9 @@
 
 ---
 
-## Codex Prism Plus v0.3.0 · Wallpaper Engine 壁纸 · 更新恢复 · 跨盘修复
+## Codex Prism Plus v0.3.1 · 修复新会话 Token 统计与底栏自适应
 
-**从旧版升级，请直接运行一次 [v0.3.0 完整安装包](https://github.com/JinHuaSin1/codex-prism-plus/releases)。** 本版已合入上游 `v0.3.4`–`v0.3.11`（支持 Windows Wallpaper Engine 场景与视频壁纸、商店更新后可选自动恢复、跨盘商店版联接点校验、单行平滑光标对齐、桌宠切虚拟桌面保留、隐藏原生上下文圆环及渲染降耗），并继续保留 Plus 首页历史热力图、3D 实体试管、自定义流光边框与自动更新提醒。[查看更新日志](./CHANGELOG.md)
+**从旧版升级，请直接运行一次 [v0.3.1 完整安装包](https://github.com/JinHuaSin1/codex-prism-plus/releases)。** 本版在 `v0.3.0` 合入上游 `v0.3.4`–`v0.3.11` 的基础上，重点修复新建对话中 Token 统计误判 `0% / 未检测到活跃会话`（`client-new-thread:` 占位符干扰与活跃页会话标记优先级）及底栏 `display: contents` 测宽问题，并继续保留 Wallpaper Engine 场景/视频壁纸、首页历史热力图、3D 实体试管、自定义流光边框与自动更新提醒。[查看更新日志](./CHANGELOG.md)
 
 ## 只想使用原生配色？
 
@@ -180,7 +180,7 @@ npm run probe
 
 ### 界面热更新
 
-v0.3.0 涉及 Wallpaper Engine 后台服务、更新恢复与跨盘原生校验，因此本版只提供完整安装包。后续兼容的界面更新仍可在面板内安装。
+v0.3.1 延续 v0.3.0 对 Wallpaper Engine 后台服务、更新恢复与跨盘原生校验的改动，因此本版只提供完整安装包，确保旧版用户一次性补齐新版后台与配置结构。后续兼容的界面更新仍可在面板内安装。
 
 1. 默认开启 **自动检查更新**。Prism 后台首次连接启用的 Codex 窗口时检查 [GitHub 最新正式版](https://github.com/JinHuaSin1/codex-prism-plus/releases)，之后在有窗口连接时每 6 小时检查一次。发现新版后，标题栏棱镜和「系统」页签会出现红点，前台窗口会显示一次可关闭的提示。点击提示可直达更新卡片。按 **Alt + Shift + P** 进入 **系统 → 界面热更新**，可关闭自动检查或随时点击 **检查更新**。旧版后台需要升级完整安装包才能自动检查。
 2. 核对版本和大小，选择更新并确认。确认后，守护进程下载界面包，验证维护者签名、版本和文件列表，再在已连接的主窗口、独立对话窗口切换。无需关闭 Codex。壁纸可能短暂重新载入。请先完成壁纸导入。

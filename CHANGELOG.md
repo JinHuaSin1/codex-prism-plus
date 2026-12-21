@@ -1,5 +1,50 @@
 # 更新日志 · Changelog
 
+## Codex Prism Plus v0.3.1 · 修复新会话 Token 统计识别与底栏宽度自适应
+
+### 中文说明
+
+本版聚焦修复新版 Codex Desktop 新建会话中的上下文统计失准问题（延续 `v0.3.0` 的完整安装包发布策略，暂不附带 `codex-prism-ui.json`，从 `v0.2.4` 及更早版本升级请直接安装完整安装包）。
+
+#### 修复与改进
+
+- **修复新会话 Token 统计误判 `0% / 未检测到活跃会话`**：当新建对话切换到真实 thread UUID、但侧栏选中项仍暂时保留 `local:client-new-thread:<uuid>` 占位 ID 时，旧逻辑会优先读取侧栏占位 ID 并截取出无效 UUID，导致后台 rollout telemetry 查询不到对应记录。`src/runtime/token-stats.js` 与 `src/runtime/conversation.js` 现改为：
+  - 优先读取主页面权威会话属性（`[data-above-composer-conversation-id]`、`[data-response-update-thread]`、`[data-response-annotation-conversation]`），再回退到侧栏或消息体线索。
+  - 新增占位符过滤逻辑，显式忽略 `client-new-thread:` 临时会话 ID；同时将 `[data-above-composer-conversation-id]` 纳入 MutationObserver 属性监听与快速通知链路。
+- **兼容底栏 `display: contents` 测宽**：当 `[data-composer-trailing-controls]` 使用 `display: contents`（自身 `getBoundingClientRect()` 返回 `0×0`）时，改为测量内部可见子控件包围盒，修复底栏可用宽度与紧凑折叠阈值误判。
+- **补充 VM 回归测试**：在 `test/codex-prism.test.mjs` 新增测试，覆盖 `client-new-thread:` 占位符过滤、活跃页会话标记优先级与 `display: contents` 控件测宽逻辑。
+
+#### 发布产物（仅完整安装包）
+
+- `CodexPrism-v0.3.1-Setup-Standalone.exe`（独立版，内置 Node.js，推荐）
+- `CodexPrism-v0.3.1-Setup-Lite.exe`（轻量版，依赖系统 Node.js 22+）
+- `SHA256SUMS.txt`
+
+---
+
+### English
+
+This release fixes a live context-telemetry detection bug in new Codex Desktop conversations and retains the full-installer-only policy from `v0.3.0` (omitting `codex-prism-ui.json` so `v0.2.4` and earlier users cleanly update the background daemon and schema).
+
+#### Bug Fixes
+
+- **Fixed New-Conversation `0%` Token Telemetry Bug**: When a newly created conversation resolved to a real thread UUID while its sidebar selection row still held a `local:client-new-thread:<uuid>` placeholder, `readActiveContext()` previously parsed the sidebar row first and sliced the placeholder UUID. `src/runtime/token-stats.js` and `src/runtime/conversation.js` now:
+  - Prioritize authoritative active-page attributes (`[data-above-composer-conversation-id]`, `[data-response-update-thread]`, `[data-response-annotation-conversation]`) ahead of sidebar rows.
+  - Reject `client-new-thread:` placeholder IDs across DOM lookups, observers, and message fast-paths, and observe `[data-above-composer-conversation-id]` attribute changes.
+- **Fixed `display: contents` Composer Width Measurement**: When `[data-composer-trailing-controls]` uses `display: contents` (`0x0` bounding rect), `updateCompactClass()` and `syncLayoutObservers()` now measure visible child control bounds so compact-pill thresholds stay accurate.
+- **Regression Coverage**: Added a VM test in `test/codex-prism.test.mjs` covering placeholder filtering, active-page priority, and `display: contents` width measurement.
+
+#### Release Assets (Full Installers Only)
+
+- `CodexPrism-v0.3.1-Setup-Standalone.exe` (recommended, bundled Node.js)
+- `CodexPrism-v0.3.1-Setup-Lite.exe` (uses system Node.js 22+)
+- `SHA256SUMS.txt`
+
+#### 完整对比与许可证 / Diff & Attribution
+
+- 版本对比 / Compare: [v0.3.0...v0.3.1](https://github.com/JinHuaSin1/codex-prism-plus/compare/v0.3.0...v0.3.1)
+- 许可证 / License: [GPL-3.0](./LICENSE) · 基于上游 [XiGuaOhh/codex-prism](https://github.com/XiGuaOhh/codex-prism) 维护分支 [JinHuaSin1/codex-prism-plus](https://github.com/JinHuaSin1/codex-prism-plus)
+
 ## Codex Prism Plus v0.3.0 · Wallpaper Engine 壁纸 · 更新恢复 · 跨盘修复 · 渲染与任务追踪升级
 
 **本版基于上游 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism) `v0.3.4` 至 `v0.3.11` 全量能力融合升级，保留 Plus 分支全部特有功能，并需通过 Windows 安装包完整升级。** 因涉及 Wallpaper Engine 后台服务、更新恢复守护与跨盘原生校验，本版不提供 `codex-prism-ui.json` 热更新包。

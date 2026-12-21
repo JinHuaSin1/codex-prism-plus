@@ -39,6 +39,15 @@ Plus long-model-name composer pill adaptation, historical JSONL/SQLite usage
 heatmap, 3D test-tube popover, luminous glow borders, automatic update
 checks, and Windows desktop installers.
 
+In Codex Prism Plus v0.3.1 (JinHuaSin1/codex-prism-plus, 2026-12-21),
+token-telemetry context detection in `src/runtime/token-stats.js` and
+`src/runtime/conversation.js` was modified to prioritize authoritative
+active-page conversation attributes (`[data-above-composer-conversation-id]`,
+`[data-response-update-thread]`, and `[data-response-annotation-conversation]`)
+over sidebar rows containing `client-new-thread:` placeholders, and to measure
+inner composer controls when `[data-composer-trailing-controls]` uses
+`display: contents`.
+
 Modifications recorded on 2026-12-15:
   - Added local rollout token telemetry reader (`src/daemon/token-telemetry.mjs`)
     and inline composer pill + 3D glass test-tube detail popover

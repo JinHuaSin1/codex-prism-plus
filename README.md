@@ -33,8 +33,8 @@ All telemetry is computed locally from Codex session logs without altering offic
   - Includes **Overview / Models** tabs, project filter, **All / 30d / 7d** range switches, compact mode toggle, and cached local aggregation combining `%USERPROFILE%\.codex\sessions\**\*.jsonl` with read-only `%USERPROFILE%\.codex\state_*.sqlite` history.
 - **Windows Single-File Desktop Installer & Manager**:
   - Download prebuilt binaries from [Fork Releases](https://github.com/JinHuaSin1/codex-prism-plus/releases), or run `npm.cmd run build:exe` (uses built-in Windows `.NET Framework csc.exe`, zero external packaging deps) to build two single-file GUI installers in `dist/`:
-    - `CodexPrism-v0.3.0-Setup-Standalone.exe` (recommended, includes Node.js)
-    - `CodexPrism-v0.3.0-Setup-Lite.exe` (uses an existing installation of Node.js 22 or later)
+    - `CodexPrism-v0.3.1-Setup-Standalone.exe` (recommended, includes Node.js)
+    - `CodexPrism-v0.3.1-Setup-Lite.exe` (uses an existing installation of Node.js 22 or later)
   - Provides custom install directory selection, one-click install/update, launch `Codex (Prism)`, status diagnostics, stop daemon, uninstall (with optional purge), and an installed lightweight Start Menu manager.
 
 ### Fork Feature Previews
@@ -49,9 +49,9 @@ All telemetry is computed locally from Codex session logs without altering offic
 
 ---
 
-## Codex Prism Plus v0.3.0 · Wallpaper Engine · Update Recovery · Cross-Drive Support
+## Codex Prism Plus v0.3.1 · New-Thread Token Telemetry Fix & Composer Width Adaptation
 
-**Upgrading from an older version? Run the [v0.3.0 installer](https://github.com/JinHuaSin1/codex-prism-plus/releases) once.** This release integrates upstream `v0.3.4`–`v0.3.11` (Windows Wallpaper Engine scenes/videos, opt-in Windows update recovery, cross-drive Store junction checks, single-line caret fix, virtual-desktop mascot persistence, `hideNativeRing` option, and rendering optimizations) alongside Plus historical heatmaps, 3D test-tube telemetry, luminous glow borders, and automatic update checks. [Changelog](./CHANGELOG.md)
+**Upgrading from an older version? Run the [v0.3.1 installer](https://github.com/JinHuaSin1/codex-prism-plus/releases) once.** Building on `v0.3.0` (upstream `v0.3.4`–`v0.3.11` integration), this release fixes the new-conversation `0%` token-telemetry detection bug (prioritizing authoritative active-page attributes over `client-new-thread:` sidebar placeholders) and adapts composer width checks for `display: contents` trailing controls, alongside Wallpaper Engine scenes/videos, Plus historical heatmaps, 3D test-tube telemetry, luminous glow borders, and automatic update checks. [Changelog](./CHANGELOG.md)
 
 ## Use native colors without installing Prism
 
@@ -181,7 +181,7 @@ npm run probe
 
 ### Live UI updates
 
-v0.3.0 updates the service, Windows helpers, and Wallpaper Engine integration, so it ships as a full installation only. Future compatible UI updates can still be installed from the Dock.
+v0.3.1 retains the v0.3.0 service, Windows helper, and Wallpaper Engine schema changes, so it ships as a full installation only to keep upgrades from v0.2.4 and earlier consistent. Future compatible UI updates can still be installed from the Dock.
 
 1. **Check automatically** is on by default. The service checks the latest [stable GitHub release](https://github.com/JinHuaSin1/codex-prism-plus/releases) when it first connects to a window with Prism enabled, then every 6 hours while connected. A red dot appears on the title bar prism and the System tab. The active window shows a dismissible reminder once per release. Select it to open the update card. Under **Alt + Shift + P → System → Live UI updates**, you can disable automatic checks or select **Check for updates** at any time. Older services require a full installation to enable automatic checks.
 2. Review the version and size, then confirm. The daemon downloads the UI package and validates the publisher signature, version and file list. It switches connected main and detached chat windows without closing Codex. Wallpapers can briefly reload. Finish any wallpaper import first. If no UI package is available, choose **View release** for the full installer.
