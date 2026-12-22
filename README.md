@@ -8,14 +8,14 @@
 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square)](./LICENSE)
 [![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D%2022.0.0-16a34a?style=flat-square)](https://nodejs.org/)
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%20MSIX-1e293b?style=flat-square)](#)
+[![Platform: Windows and Linux](https://img.shields.io/badge/Platform-Windows%20MSIX%20%7C%20Linux-1e293b?style=flat-square)](#)
 
 </div>
 
 > **Non-Affiliation, Derivative Modification, Attribution & License Notice**
 >
-> - **This repository is an independent community fork / modification** of [**XiGuaOhh/codex-prism**](https://github.com/XiGuaOhh/codex-prism) (merged through upstream `v0.3.11`, updated `2026-12-21`) adding local token telemetry, an interactive 3D test-tube context popover, a Home-view historical usage heatmap, customizable luminous borders, and automatic update reminders. It is **not affiliated with, endorsed by, or an official release of XiGuaOhh, RMvdesi, or OpenAI LLC**.
-> - **Codex Prism is an independent, unofficial open-source port** of [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) by [**RMvdesi**](https://github.com/RMvdesi) adapted for **OpenAI Codex Desktop** (Windows MSIX).
+> - **This repository is an independent community fork / modification** of [**XiGuaOhh/codex-prism**](https://github.com/XiGuaOhh/codex-prism) (merged through upstream `v0.4.2`, updated `2026-12-22`) adding local token telemetry, an interactive 3D test-tube context popover, a Home-view historical usage heatmap, customizable luminous borders, and automatic update reminders. It is **not affiliated with, endorsed by, or an official release of XiGuaOhh, RMvdesi, or OpenAI LLC**.
+> - **Codex Prism is an independent, unofficial open-source port** of [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) by [**RMvdesi**](https://github.com/RMvdesi) adapted for **OpenAI Codex Desktop** (Windows MSIX and Linux).
 > - Licensed as a whole under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. Full upstream attributions and derivative modification notices are preserved in [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE), and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).
 > - **Update source** · Prism checks stable releases from [`JinHuaSin1/codex-prism-plus`](https://github.com/JinHuaSin1/codex-prism-plus/releases). Compatible UI packages are verified with this fork's publisher public key (fingerprint `ea4a306ca44b696e`). Service changes require a full installer.
 
@@ -33,8 +33,8 @@ All telemetry is computed locally from Codex session logs without altering offic
   - Includes **Overview / Models** tabs, project filter, **All / 30d / 7d** range switches, compact mode toggle, and cached local aggregation combining `%USERPROFILE%\.codex\sessions\**\*.jsonl` with read-only `%USERPROFILE%\.codex\state_*.sqlite` history.
 - **Windows Single-File Desktop Installer & Manager**:
   - Download prebuilt binaries from [Fork Releases](https://github.com/JinHuaSin1/codex-prism-plus/releases), or run `npm.cmd run build:exe` (uses built-in Windows `.NET Framework csc.exe`, zero external packaging deps) to build two single-file GUI installers in `dist/`:
-    - `CodexPrism-v0.3.1-Setup-Standalone.exe` (recommended, includes Node.js)
-    - `CodexPrism-v0.3.1-Setup-Lite.exe` (uses an existing installation of Node.js 22 or later)
+    - `CodexPrism-v0.4.0-Setup-Standalone.exe` (recommended, includes Node.js)
+    - `CodexPrism-v0.4.0-Setup-Lite.exe` (uses an existing installation of Node.js 22 or later)
   - Provides custom install directory selection, one-click install/update, launch `Codex (Prism)`, status diagnostics, stop daemon, uninstall (with optional purge), and an installed lightweight Start Menu manager.
 
 ### Fork Feature Previews
@@ -49,9 +49,9 @@ All telemetry is computed locally from Codex session logs without altering offic
 
 ---
 
-## Codex Prism Plus v0.3.1 · New-Thread Token Telemetry Fix & Composer Width Adaptation
+## Codex Prism Plus v0.4.0 · Linux Support · Menu Color Fix · CSS Zoom Caret & Telemetry Alignment
 
-**Upgrading from an older version? Run the [v0.3.1 installer](https://github.com/JinHuaSin1/codex-prism-plus/releases) once.** Building on `v0.3.0` (upstream `v0.3.4`–`v0.3.11` integration), this release fixes the new-conversation `0%` token-telemetry detection bug (prioritizing authoritative active-page attributes over `client-new-thread:` sidebar placeholders) and adapts composer width checks for `display: contents` trailing controls, alongside Wallpaper Engine scenes/videos, Plus historical heatmaps, 3D test-tube telemetry, luminous glow borders, and automatic update checks. [Changelog](./CHANGELOG.md)
+**Upgrading on Windows? Run the [v0.4.0 installer](https://github.com/JinHuaSin1/codex-prism-plus/releases) once. On Linux? Run `node bin/codex-prism.mjs install` from the source folder.** This release integrates upstream `v0.4.0`–`v0.4.2` (native Linux desktop support, XDG autostart preservation, `/proc` port checks, feathered Linux edges, application menu color pairing, and CSS zoom caret alignment) and ports CSS zoom positioning to Plus token telemetry, the 3D test-tube popover, and Home heatmap tooltips. [Changelog](./CHANGELOG.md)
 
 ## Use native colors without installing Prism
 
@@ -154,6 +154,21 @@ The alternate Spectrum rendition adds about 8.2 MB. Both encodings transfer to t
 
 The standard mode avoids restarting the horizon or rescanning the shell when typing or swapping the send button. While the transcript scrolls, Prism holds the glow and particles in place and pauses glass refraction. Tint, opacity and base blur stay the same. Refraction resumes when scrolling stops. The model list opens at its final height and fades in together. Context usage wraps to fit narrow windows and larger fonts.
 
+## Linux Quick Start (Node.js >= 22)
+
+Use Node.js 22+ and a native desktop build with the Codex profile (checks `/usr/lib/chatgpt`, `/usr/lib/codex`, or `export PRISM_CODEX_DIR=/abs/path`). From a permanent source folder containing `package.json`, run as your desktop user without `sudo`:
+
+```sh
+node bin/codex-prism.mjs install
+# Save your work and fully quit the desktop app before the first launch.
+node bin/codex-prism.mjs launch
+node bin/codex-prism.mjs status
+```
+
+- Reinstalling preserves disabled XDG autostart preferences (`Hidden=true` / `X-GNOME-Autostart-enabled=false`). If status shows `bare-codex-running`, save your work, quit the desktop app, and reopen **Codex (Prism)** (falls back through `notify-send`, Zenity, KDialog, `xmessage`, and `stderr`). Uninstall with `node bin/codex-prism.mjs uninstall` (`--purge` deletes `~/.codex-prism`); Wallpaper Engine and Start Menu icon repair remain Windows-only.
+
+---
+
 ## Quick Start (Windows, Node.js >= 22)
 
 Installation and normal use require no third-party `npm` dependencies. If you have the source archive, extract it, open PowerShell in the `codex-prism` folder containing `package.json`, and start at step 1.
@@ -181,7 +196,7 @@ npm run probe
 
 ### Live UI updates
 
-v0.3.1 retains the v0.3.0 service, Windows helper, and Wallpaper Engine schema changes, so it ships as a full installation only to keep upgrades from v0.2.4 and earlier consistent. Future compatible UI updates can still be installed from the Dock.
+v0.4.0 integrates upstream Linux launchers, `/proc` listener verification, and cross-platform daemon updates, so it ships as a full installation only to keep background services aligned. Future compatible UI updates can still be installed from the Dock.
 
 1. **Check automatically** is on by default. The service checks the latest [stable GitHub release](https://github.com/JinHuaSin1/codex-prism-plus/releases) when it first connects to a window with Prism enabled, then every 6 hours while connected. A red dot appears on the title bar prism and the System tab. The active window shows a dismissible reminder once per release. Select it to open the update card. Under **Alt + Shift + P → System → Live UI updates**, you can disable automatic checks or select **Check for updates** at any time. Older services require a full installation to enable automatic checks.
 2. Review the version and size, then confirm. The daemon downloads the UI package and validates the publisher signature, version and file list. It switches connected main and detached chat windows without closing Codex. Wallpapers can briefly reload. Finish any wallpaper import first. If no UI package is available, choose **View release** for the full installer.

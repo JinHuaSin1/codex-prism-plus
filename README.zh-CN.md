@@ -8,14 +8,14 @@
 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square)](./LICENSE)
 [![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D%2022.0.0-16a34a?style=flat-square)](https://nodejs.org/)
-[![Platform: Windows](https://img.shields.io/badge/Platform-Windows%20MSIX-1e293b?style=flat-square)](#)
+[![Platform: Windows and Linux](https://img.shields.io/badge/Platform-Windows%20MSIX%20%7C%20Linux-1e293b?style=flat-square)](#)
 
 </div>
 
 > **非官方声明、衍生修改说明、上游署名与开源协议**
 >
-> - **本仓库是基于 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism)（已合入上游至 `v0.3.11`）的个人二次开发版本**（更新日期：`2026-12-21`），并在保留上游全部功能的基础上新增了本机 Token 实时统计、实体试管弹窗、首页用量热力图、自定义流光边框与自动更新提醒。本仓库**非 XiGuaOhh、RMvdesi 或 OpenAI LLC 的官方发布版本**。
-> - **Codex Prism 是独立开源的非官方衍生移植项目**，移植了 [**RMvdesi**](https://github.com/RMvdesi) 的 [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) 的像素伙伴、棱镜边光、波纹与光标等模块，并针对 **OpenAI Codex Desktop**（Windows MSIX）重做了面板、壁纸和窗口适配。本项目**与 OpenAI LLC 及 RMvdesi 均无任何官方隶属或背书关系**。
+> - **本仓库是基于 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism)（已合入上游至 `v0.4.2`）的个人二次开发版本**（更新日期：`2026-12-22`），并在保留上游全部功能的基础上新增了本机 Token 实时统计、实体试管弹窗、首页用量热力图、自定义流光边框与自动更新提醒。本仓库**非 XiGuaOhh、RMvdesi 或 OpenAI LLC 的官方发布版本**。
+> - **Codex Prism 是独立开源的非官方衍生移植项目**，移植了 [**RMvdesi**](https://github.com/RMvdesi) 的 [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) 的像素伙伴、棱镜边光、波纹与光标等模块，并针对 **OpenAI Codex Desktop**（Windows MSIX 和 Linux）重做了面板、壁纸和窗口适配。本项目**与 OpenAI LLC 及 RMvdesi 均无任何官方隶属或背书关系**。
 > - 本项目整体遵循 **GNU General Public License v3.0（`GPL-3.0-only`）** 开源，所有上游版权声明、衍生修改说明与第三方开源致谢均完整保留于 [`LICENSE`](./LICENSE)、[`NOTICE`](./NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。
 > - **更新来源**　Prism 从 [`JinHuaSin1/codex-prism-plus`](https://github.com/JinHuaSin1/codex-prism-plus/releases) 检查正式版。兼容的界面包会使用本分支的发布公钥验签（指纹 `ea4a306ca44b696e`）。涉及后台变更的版本通过完整安装包升级。
 
@@ -34,8 +34,8 @@
   - 优先合并本地 `%USERPROFILE%\.codex\sessions\**\*.jsonl` 与只读查询 `%USERPROFILE%\.codex\state_*.sqlite` 历史会话，并在 `%USERPROFILE%\.codex-prism\heatmap-cache.json` 持久化增量缓存。
 - **Windows 单文件桌面安装包 / 管理器**：
   - 预编译安装包可在 [本分支 Releases](https://github.com/JinHuaSin1/codex-prism-plus/releases) 下载，或在仓库目录运行 `npm.cmd run build:exe`（仅使用 Windows 自带 `.NET Framework csc.exe`，零第三方打包依赖），即可在 `dist/` 生成两个单文件图形安装器：
-    - `CodexPrism-v0.3.1-Setup-Standalone.exe`（独立版，内置 Node.js，推荐）
-    - `CodexPrism-v0.3.1-Setup-Lite.exe`（轻量版，使用系统已安装的 Node.js 22 或更高版本）
+    - `CodexPrism-v0.4.0-Setup-Standalone.exe`（独立版，内置 Node.js，推荐）
+    - `CodexPrism-v0.4.0-Setup-Lite.exe`（轻量版，使用系统已安装的 Node.js 22 或更高版本）
   - 支持自选安装目录、一键安装/更新、一键启动 `Codex (Prism)`、状态诊断、停止后台与保留/清理壁纸卸载，并在开始菜单提供轻量「Codex Prism 管理」面板。
 
 ### 新增功能预览
@@ -50,9 +50,9 @@
 
 ---
 
-## Codex Prism Plus v0.3.1 · 修复新会话 Token 统计与底栏自适应
+## Codex Prism Plus v0.4.0 · Linux 桌面支持 · 顶部菜单配色修复 · CSS 缩放光标与统计对齐
 
-**从旧版升级，请直接运行一次 [v0.3.1 完整安装包](https://github.com/JinHuaSin1/codex-prism-plus/releases)。** 本版在 `v0.3.0` 合入上游 `v0.3.4`–`v0.3.11` 的基础上，重点修复新建对话中 Token 统计误判 `0% / 未检测到活跃会话`（`client-new-thread:` 占位符干扰与活跃页会话标记优先级）及底栏 `display: contents` 测宽问题，并继续保留 Wallpaper Engine 场景/视频壁纸、首页历史热力图、3D 实体试管、自定义流光边框与自动更新提醒。[查看更新日志](./CHANGELOG.md)
+**从旧版升级，Windows 请直接运行一次 [v0.4.0 完整安装包](https://github.com/JinHuaSin1/codex-prism-plus/releases)；Linux 请下载源码并执行 `node bin/codex-prism.mjs install`。** 本版已合入上游 `v0.4.0`–`v0.4.2`（新增 Linux 原生桌面启动、XDG 自启动偏好保留、`/proc` 端口校验、对话/菜单壁纸羽化、顶部菜单明暗对比度配对与缩放光标修正），并将 `v0.4.1` CSS 缩放对齐适配到 Plus 底栏 Token 统计、3D 实体试管弹窗与首页热力图提示。[查看更新日志](./CHANGELOG.md)
 
 ## 只想使用原生配色？
 
@@ -154,6 +154,21 @@
 
 ---
 
+## Linux 快速安装（Node.js >= 22）
+
+需要 Node.js 22+ 和使用 Codex 配置目录的 Linux 原生桌面客户端（默认检测 `/usr/lib/chatgpt` 与 `/usr/lib/codex`，其他位置可设置 `export PRISM_CODEX_DIR=绝对路径`）。将源码解压到固定目录，在包含 `package.json` 的目录运行（无需 `sudo`）：
+
+```sh
+node bin/codex-prism.mjs install
+# 首次启动前保存工作并完全退出桌面客户端
+node bin/codex-prism.mjs launch
+node bin/codex-prism.mjs status
+```
+
+- 重装会保留自启动文件中的 `Hidden=true` / `X-GNOME-Autostart-enabled=false`；若 `status` 显示 `bare-codex-running`，请保存工作并完全退出后从应用菜单打开 **Codex (Prism)**（通知不可用时自动依次回退 Zenity、KDialog、xmessage 与终端提示）。卸载使用 `node bin/codex-prism.mjs uninstall`（加 `--purge` 一并清理配置与壁纸）；Wallpaper Engine 与开始菜单图标修复仅适用于 Windows。
+
+---
+
 ## 快速安装与使用（Windows · Node.js >= 22）
 
 运行和安装无需第三方 `npm` 依赖。使用源码压缩包时，先解压并在包含 `package.json` 的 `codex-prism` 目录打开 PowerShell，直接从第 1 步开始。
@@ -180,7 +195,7 @@ npm run probe
 
 ### 界面热更新
 
-v0.3.1 延续 v0.3.0 对 Wallpaper Engine 后台服务、更新恢复与跨盘原生校验的改动，因此本版只提供完整安装包，确保旧版用户一次性补齐新版后台与配置结构。后续兼容的界面更新仍可在面板内安装。
+v0.4.0 合入了 Linux 启动器、`linux-codex.mjs` `/proc` 校验以及守护进程跨平台改造，因此本版只提供完整安装包，确保旧版一次性同步升级后台与配置结构。后续兼容的界面更新仍可在面板内安装。
 
 1. 默认开启 **自动检查更新**。Prism 后台首次连接启用的 Codex 窗口时检查 [GitHub 最新正式版](https://github.com/JinHuaSin1/codex-prism-plus/releases)，之后在有窗口连接时每 6 小时检查一次。发现新版后，标题栏棱镜和「系统」页签会出现红点，前台窗口会显示一次可关闭的提示。点击提示可直达更新卡片。按 **Alt + Shift + P** 进入 **系统 → 界面热更新**，可关闭自动检查或随时点击 **检查更新**。旧版后台需要升级完整安装包才能自动检查。
 2. 核对版本和大小，选择更新并确认。确认后，守护进程下载界面包，验证维护者签名、版本和文件列表，再在已连接的主窗口、独立对话窗口切换。无需关闭 Codex。壁纸可能短暂重新载入。请先完成壁纸导入。

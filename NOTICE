@@ -1,5 +1,5 @@
 Codex Prism — Optical UI, Wallpaper Studio & Pixel Companions for OpenAI Codex Desktop
-Community Fork / Derivative Modification Notice (Modified: 2026-12-21)
+Community Fork / Derivative Modification Notice (Modified: 2026-12-22)
 Upstream Port: Codex Prism (https://github.com/XiGuaOhh/codex-prism, v0.2.2 by XiGuaOhh)
 Original Upstream Work: Obsidian Prism (https://github.com/RMvdesi/obsidian-prism)
 Copyright (C) 2026 RMvdesi
@@ -47,6 +47,17 @@ active-page conversation attributes (`[data-above-composer-conversation-id]`,
 over sidebar rows containing `client-new-thread:` placeholders, and to measure
 inner composer controls when `[data-composer-trailing-controls]` uses
 `display: contents`.
+
+On 2026-12-22, Codex Prism Plus v0.4.0 integrated upstream changes from
+XiGuaOhh/codex-prism v0.4.0 through v0.4.2 (98d1c95): native Linux desktop
+launch, XDG autostart preservation, `/proc` listener verification, dialog
+startup fallbacks (`notify-send`, Zenity, KDialog, xmessage, stderr), native
+Linux path acceptance in catalog checks, and feathered Linux wallpaper/transcript
+edges (@Coooood147, PR #16); plus application menu light/dark contrast pairing
+and CSS zoom/font-size smooth caret alignment (XiGuaOhh). In the Plus fork,
+equivalent `currentCSSZoom` coordinate and viewport clamping adjustments were
+applied to `src/runtime/token-stats.js` and `src/runtime/home-heatmap.js` to
+preserve Plus composer pill, 3D test-tube popover, and Home heatmap behavior.
 
 Modifications recorded on 2026-12-15:
   - Added local rollout token telemetry reader (`src/daemon/token-telemetry.mjs`)

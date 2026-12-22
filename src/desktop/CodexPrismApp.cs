@@ -248,7 +248,7 @@ namespace CodexPrismDesktop
                 }
             }
             catch { }
-            return "0.3.1";
+            return "0.4.0";
         }
 
         private bool HasBundledNodeInPayload()

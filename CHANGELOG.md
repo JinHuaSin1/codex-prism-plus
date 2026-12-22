@@ -1,5 +1,61 @@
 # 更新日志 · Changelog
 
+## Codex Prism Plus v0.4.0 · Linux 桌面支持 · 顶部菜单配色修复 · CSS 缩放光标与统计对齐
+
+### 中文说明
+
+本版完整合入上游 [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism) `v0.4.0` 至 `v0.4.2`（`98d1c95`）全部更新，并将 `v0.4.1` 的 CSS 缩放对齐修复适配到 Plus 分支专属的底栏 Token 统计与首页用量热力图弹窗。**因包含后台与跨平台启动器升级，本版继续仅发布 Windows 完整安装包，不附带 `codex-prism-ui.json`。**
+
+#### 更新内容
+
+- **Linux 桌面端支持（PR #16 by [@Coooood147](https://github.com/Coooood147)）**：
+  - 新增 `src/platform/linux-codex.mjs`、`src/platform/linux-launcher.mjs` 与隔离测试 `test/linux.test.mjs`，支持原生 Linux 桌面客户端（自动识别 `/usr/lib/chatgpt`、`/usr/lib/codex` 或环境变量 `PRISM_CODEX_DIR`）、XDG 应用菜单入口与登录自启动（重装保留已关闭自启动的设置），并通过 `/proc` 校验会话锁、可执行文件与监听套接字归属。
+  - 若客户端已在裸启状态运行，Prism 保留当前会话并在通知失败后依次回退 Zenity、KDialog、xmessage 与终端提示重开（不再盲目卡死）；在非 Windows 环境自动隐藏仅限 Windows 的「开始菜单图标修复」卡片；新增 Linux 菜单栏、侧栏与对话上下边缘壁纸羽化（`conversation.js` `syncThreadFade` + `theme-styles.css`）。（Wallpaper Engine 集成仍仅支持 Windows。）
+- **顶部菜单明暗对比度修复（来自上游 `v0.4.2`）**：
+  - 在 `src/runtime/theme-styles.css` 补充 `--app-color-background-application-menu` 与 `--color-codex-application-menu`，解决 Prism 与客户端使用不同深浅主题时顶部菜单文字与背景接近、看起来像空白的问题。
+- **CSS 缩放与字号调整下的光标及统计对齐（上游 `v0.4.1`–`v0.4.2` + Plus 专属适配）**：
+  - 合入 `src/runtime/optics/caret.js` 的 `currentCSSZoom` 几何修正，在调整界面缩放、字号、中文输入法组词及多行滚动时平滑光标仍精准对齐插入点。
+  - 保留 Plus 自有底栏 Token 条、3D 实体试管弹窗与首页用量热力图，并将同等的 `currentCSSZoom` 坐标/视口换算同步应用到 `src/runtime/token-stats.js`（`updateCompactClass()` 与 `positionPopover()`）及 `src/runtime/home-heatmap.js`（`showTip()`），避免页面缩放后紧凑折叠阈值误判或弹窗偏移、溢出视口。
+- **回归测试与源码发布**：
+  - 在 `test/codex-prism.test.mjs` 新增测试，覆盖 `v0.4.0` 运行时融合标记与 `currentCSSZoom = 1.25` 下底栏测宽、3D 试管弹窗定位。
+
+#### 下载与安装
+
+- **Windows（推荐直接运行完整安装包）**：
+  - `CodexPrism-v0.4.0-Setup-Standalone.exe`（内置 Node.js，推荐）
+  - `CodexPrism-v0.4.0-Setup-Lite.exe`（依赖系统 Node.js 22+）
+  - `SHA256SUMS.txt`
+- **Linux（源码运行，Node.js >= 22，无需 sudo）**：
+  - 解压源码到固定目录并在含 `package.json` 的目录依次执行 `node bin/codex-prism.mjs install`、`node bin/codex-prism.mjs launch`、`node bin/codex-prism.mjs status`。
+
+---
+
+### English
+
+Codex Prism Plus v0.4.0 merges upstream [`XiGuaOhh/codex-prism`](https://github.com/XiGuaOhh/codex-prism) `v0.4.0` through `v0.4.2` (`98d1c95`) and ports the CSS zoom alignment fixes to Plus's custom token telemetry and heatmap popups. Because this release updates the daemon and cross-platform launchers, it ships as full installers only (no `codex-prism-ui.json`).
+
+#### What's New
+
+- **Linux Desktop Support (PR #16 by @Coooood147)**:
+  - Adds native Linux packaging & `/proc` port ownership checks (`src/platform/linux-codex.mjs`), XDG launcher/autostart management preserving disabled preferences on reinstall, and notification fallback dialogs (`notify-send → zenity → kdialog → xmessage → stderr`) in `src/platform/linux-launcher.mjs`.
+  - Adds Linux sidebar/menu/transcript wallpaper feathering (`syncThreadFade` in `conversation.js` and `theme-styles.css`) and hides Windows-only shortcut icon repair in `dock-views.js`. Wallpaper Engine integration remains Windows-only.
+- **Application Menu Color Pairing (from upstream `v0.4.2`)**:
+  - Sets `--app-color-background-application-menu` and `--color-codex-application-menu` in `src/runtime/theme-styles.css` so application menu text stays legible when Prism and the host app use contrasting light/dark themes.
+- **CSS Zoom Alignment for Caret, Token Pill & Popovers (upstream `v0.4.1`–`v0.4.2` + Plus adaptation)**:
+  - Integrates `src/runtime/optics/caret.js` zoom-aware metrics across editor scaling, IME composition, and multiline scrolling.
+  - Adapts `src/runtime/token-stats.js` (`updateCompactClass()`, `positionPopover()`) and `src/runtime/home-heatmap.js` (`showTip()`) using `currentCSSZoom` so compact thresholds, 3D test-tube popovers, and heatmap tooltips align cleanly at any CSS zoom level.
+- **Tests**: Added regression test in `test/codex-prism.test.mjs` verifying merged runtime symbols and `currentCSSZoom = 1.25` geometry calculations.
+
+#### Assets & Install
+
+- **Windows Full Installers**: `CodexPrism-v0.4.0-Setup-Standalone.exe`, `CodexPrism-v0.4.0-Setup-Lite.exe`, `SHA256SUMS.txt`.
+- **Linux Source Setup (Node.js 22+)**: Extract source to a permanent folder and run `node bin/codex-prism.mjs install`, `node bin/codex-prism.mjs launch`, and `node bin/codex-prism.mjs status`.
+
+#### 完整对比与许可证 / Diff & Attribution
+
+- 版本对比 / Compare: [v0.3.1...v0.4.0](https://github.com/JinHuaSin1/codex-prism-plus/compare/v0.3.1...v0.4.0)
+- 许可证 / License: [GPL-3.0](./LICENSE) · 感谢上游 [@XiGuaOhh](https://github.com/XiGuaOhh/codex-prism)、[@Coooood147](https://github.com/Coooood147) 与原作者 [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism)，维护分支 [JinHuaSin1/codex-prism-plus](https://github.com/JinHuaSin1/codex-prism-plus)。
+
 ## Codex Prism Plus v0.3.1 · 修复新会话 Token 统计识别与底栏宽度自适应
 
 ### 中文说明

@@ -4,6 +4,8 @@
 
 仅当本版界面能在已发行的 Prism 守护进程和原配置格式上独立运行时才提供界面包。签名附件只允许包含 `src/runtime/bundle-compiler.mjs` 中 `UI_PARTS` 列出的文件。先对比上一版完整安装包，检查文件清单、守护进程、依赖、桌面入口、图片视频资源和签名公钥。如果新版依赖这些部件的变化或必须改写旧版配置结构，请发布完整版本并省略界面附件。
 
+**Plus v0.4.0 只发布完整安装包。** 本版合入上游 `v0.4.0`–`v0.4.2` 的 Linux 启动器、`linux-codex.mjs` `/proc` 端口校验、守护进程跨平台改造，并同步将 CSS 缩放定位适配至 Plus 专属 `token-stats.js` 与 `home-heatmap.js`，故继续省略 `codex-prism-ui.json`。Windows 用户请直接运行完整安装包（`npm.cmd run build:exe` 产出两个安装包与 `SHA256SUMS.txt`），Linux 用户请从源码目录执行 `node bin/codex-prism.mjs install`。
+
 **Plus v0.3.1 只发布完整安装包。** 本版修复新会话 Token 统计识别及 `display: contents` 底栏测宽问题，仍延续 `v0.3.0` 升级后的后台服务、原生采集与配置格式，故省略 `codex-prism-ui.json`，避免 `v0.2.4` 及更早版本在缺少新版后台支持时触发纯界面热更新。请运行 `npm.cmd run build:exe`，发布两个版本化的 Windows 安装包与 `SHA256SUMS.txt`。
 
 **Plus v0.3.0 只发布完整安装包。** 本版合入 Wallpaper Engine 后台服务与原生采集、Windows 更新后自动恢复、跨盘商店版联接点校验、`hideNativeRing` 新配置项及大量守护进程/平台层改动，无法通过旧版后台热更新独立运行。运行 `npm.cmd run build:exe`，发布两个版本化的 Windows 安装包与 `SHA256SUMS.txt`，省略 `codex-prism-ui.json`。
