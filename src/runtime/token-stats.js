@@ -381,7 +381,9 @@ function mountTokenStats() {
 
   function updateCompactClass() {
     if (!pill || !box?.isConnected) return;
-    const w = box.getBoundingClientRect().width;
+    // Client rectangles include ancestor CSS zoom while layout thresholds use unzoomed CSS pixels.
+    const zoom = box.currentCSSZoom || 1;
+    const w = box.getBoundingClientRect().width / zoom;
     let avail = Infinity;
     const trailing = footer?.isConnected ? box.querySelector('[data-composer-trailing-controls]') : null;
     if (trailing) {
@@ -412,7 +414,7 @@ function mountTokenStats() {
         const modelBtn = box.querySelector('[data-selected-reasoning-effort],[data-composer-navigation-target="reasoning"]');
         const squeeze = modelBtn && modelBtn.scrollWidth > modelBtn.clientWidth + 2
           ? modelBtn.scrollWidth - modelBtn.clientWidth : 0;
-        avail = trLeft - leftRight - 10 - squeeze;
+        avail = (trLeft - leftRight) / zoom - 10 - squeeze;
       }
     }
     const compact = (w < 560 || avail < 128) ? 'tight' : (w < 670 || avail < 205) ? 'mid' : null;
@@ -474,14 +476,20 @@ function mountTokenStats() {
     posFrame = 0;
     if (!open || !popover || !pill?.isConnected) return;
     const anchor = pill.getBoundingClientRect();
-    const pw = popover.offsetWidth || 452;
-    const ph = popover.offsetHeight || 356;
+    // Fixed popover sits on body, whose CSS zoom can differ from the composer.
+    const zoom = popover.currentCSSZoom || 1;
+    const gap = 12 * zoom;
+    const maxWidth = Math.max(0, innerWidth / zoom - 24) + 'px';
+    if (popover.style.maxWidth !== maxWidth) popover.style.maxWidth = maxWidth;
+    const pr = popover.getBoundingClientRect?.();
+    const pw = pr?.width || (popover.offsetWidth || 452) * zoom;
+    const ph = pr?.height || (popover.offsetHeight || 356) * zoom;
     let left = anchor.right - pw;
-    left = Math.max(12, Math.min(innerWidth - pw - 12, left));
-    let top = anchor.top - ph - 12;
-    if (top < 12) top = Math.min(innerHeight - ph - 12, anchor.bottom + 10);
-    popover.style.left = Math.round(left) + 'px';
-    popover.style.top = Math.round(top) + 'px';
+    left = Math.max(gap, Math.min(innerWidth - pw - gap, left));
+    let top = anchor.top - ph - gap;
+    if (top < gap) top = Math.max(gap, Math.min(innerHeight - ph - gap, anchor.bottom + 10 * zoom));
+    popover.style.left = Math.round(left / zoom) + 'px';
+    popover.style.top = Math.round(top / zoom) + 'px';
   }
 
   function buildCopySummary(s) {

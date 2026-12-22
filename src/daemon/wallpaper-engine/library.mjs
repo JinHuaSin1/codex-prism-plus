@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// Modified 2026-12-21 for platform-native catalog paths.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -164,7 +165,8 @@ async function locate(signal, getSteam) {
   const text = await fs.readFile(path.join(base, 'steamapps', 'libraryfolders.vdf'), 'utf8').catch(() => '');
   for (const match of text.matchAll(/"path"\s+"([^"]+)"/g)) dirs.push(match[1].replaceAll('\\\\', '\\'));
   for (const dir of new Set(dirs)) {
-    if (!/^[A-Za-z]:[\\/]/.test(dir)) continue;
+    // Windows libraries still require a local drive, excluding UNC and device paths.
+    if (!path.isAbsolute(dir) || (process.platform === 'win32' && !/^[A-Za-z]:[\\/]/.test(dir))) continue;
     const steam = path.join(dir, 'steamapps');
     const exe = await file(path.join(steam, 'common', 'wallpaper_engine'), 'wallpaper64.exe').catch(
       () => null,

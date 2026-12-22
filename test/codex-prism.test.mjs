@@ -584,3 +584,176 @@ test('tokenStats ignores client-new-thread placeholders, prefers active page mar
   stats.apply(box, page);
   assert.equal(sent.at(-1).threadId, '');
 });
+
+test('v0.4.0 runtime merges Linux/menu/caret updates and scales tokenStats geometry under CSS zoom', () => {
+  const { script } = compileRuntimeBundle(createDefaultConfig());
+  for (const symbol of [
+    'syncThreadFade',
+    'currentCSSZoom',
+    '--app-color-background-application-menu',
+    '--color-codex-application-menu',
+    'iconRepair === \'unsupported\'',
+    'mountTokenStats',
+    'mountHomeHeatmap',
+  ]) {
+    assert.equal(script.includes(symbol), true, `Missing v0.4.0 runtime symbol: ${symbol}`);
+  }
+
+  const source = fs.readFileSync(new URL('../src/runtime/token-stats.js', import.meta.url), 'utf8');
+  let curWidth = 850;
+  const makeEl = (tag = 'div', { attrs = {}, dataset = {}, rect } = {}) => {
+    const listeners = {};
+    const node = {
+      tagName: tag.toUpperCase(),
+      attributes: { ...attrs },
+      dataset: { ...dataset },
+      children: [],
+      parentElement: null,
+      isConnected: true,
+      style: {},
+      className: '',
+      scrollWidth: 0,
+      clientWidth: 0,
+      currentCSSZoom: 1,
+      get nextElementSibling() {
+        const list = this.parentElement?.children || [];
+        return list[list.indexOf(this) + 1] || null;
+      },
+      get firstElementChild() { return this.children[0] || null; },
+      get childElementCount() { return this.children.length; },
+      getAttribute(k) { return Object.hasOwn(this.attributes, k) ? this.attributes[k] : null; },
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      removeAttribute(k) { delete this.attributes[k]; },
+      hasAttribute(k) { return Object.hasOwn(this.attributes, k); },
+      getBoundingClientRect() { return typeof rect === 'function' ? rect() : { ...(rect || { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) }; },
+      addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+      trigger(type, ev = { preventDefault() {}, stopPropagation() {} }) { for (const fn of listeners[type] || []) fn(ev); },
+      remove() {
+        if (!this.parentElement) return;
+        this.parentElement.children = this.parentElement.children.filter(c => c !== this);
+        this.parentElement = null;
+      },
+      append(...items) {
+        for (const it of items) {
+          if (!it || typeof it === 'string') continue;
+          if (it._frag) { this.append(...it.children); continue; }
+          it.parentElement = this;
+          this.children.push(it);
+        }
+      },
+      insertBefore(it, ref) {
+        it.parentElement = this;
+        const idx = this.children.indexOf(ref);
+        if (idx >= 0) this.children.splice(idx, 0, it);
+        else this.children.push(it);
+      },
+      replaceChildren(...items) { this.children = []; this.append(...items); },
+      matches(sel) {
+        return sel.split(',').some(part => {
+          const s = part.trim();
+          if (s === '[data-composer-trailing-controls]') return 'composerTrailingControls' in this.dataset;
+          if (s === '[data-selected-reasoning-effort]') return 'selectedReasoningEffort' in this.dataset;
+          if (s === 'button') return this.tagName === 'BUTTON';
+          return false;
+        });
+      },
+      closest() { return null; },
+      contains(target) {
+        for (let cur = target; cur; cur = cur.parentElement) if (cur === this) return true;
+        return false;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = cur => {
+          for (const c of cur.children) {
+            if (c.matches(sel)) out.push(c);
+            walk(c);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    };
+    return node;
+  };
+
+  const body = makeEl('body');
+  const box = makeEl('div', {
+    dataset: { composerPlacement: 'thread' },
+    rect: () => ({ left: 0, top: 0, right: curWidth, bottom: 120, width: curWidth, height: 120 }),
+  });
+  box.currentCSSZoom = 1.25;
+  const footer = makeEl('div', { rect: { left: 10, top: 50, right: 840, bottom: 80, width: 830, height: 30 } });
+  const leadBtn = makeEl('button', { rect: { left: 20, top: 52, right: 120, bottom: 76, width: 100, height: 24 } });
+  const trailing = makeEl('div', { dataset: { composerTrailingControls: 'true' }, rect: { left: 700, top: 52, right: 820, bottom: 76, width: 120, height: 24 } });
+  footer.append(leadBtn, trailing);
+  box.append(footer);
+  const page = makeEl('main', { attrs: { 'data-app-shell-active-page': 'true' } });
+  page.append(box);
+
+  let popoverEl = null;
+  const rafQueue = [];
+  class NoopObserver { observe() {} disconnect() {} unobserve() {} }
+  const doc = {
+    body,
+    getElementById: () => null,
+    createElement(tag) {
+      if (tag === 'section') {
+        popoverEl = makeEl('section', { rect: { left: 0, top: 0, right: 500, bottom: 400, width: 500, height: 400 } });
+        popoverEl.currentCSSZoom = 1.25;
+        return popoverEl;
+      }
+      return makeEl(tag, { rect: { left: 785, top: 600, right: 875, bottom: 630, width: 90, height: 30 } });
+    },
+    createElementNS: (_ns, tag) => makeEl(tag),
+    createDocumentFragment: () => Object.assign(makeEl('frag'), { _frag: true }),
+    hidden: false,
+    title: 'Thread',
+  };
+  const ctx = {
+    win: { addEventListener() {}, location: { origin: 'app://-' } },
+    doc,
+    de: { lang: 'zh-CN' },
+    location: { pathname: '/index.html', search: '' },
+    innerWidth: 1000,
+    innerHeight: 800,
+    config: { enabled: true, tokenStats: true, tokenStyle: 'tube', tokenWarnAt: 80, language: 'zh-CN' },
+    disposed: false,
+    listen() {},
+    inactiveSurface: () => false,
+    sendHost() {},
+    effects: null,
+    dock: null,
+    el: (tag, cls, ...children) => { const n = makeEl(tag); n.className = cls; n.append(...children); return n; },
+    setAttr: (n, k, v) => v == null ? n.removeAttribute(k) : n.setAttribute(k, v),
+    text: zh => zh,
+    icon: () => makeEl('svg'),
+    patchConfig() {},
+    mode: () => 'dark',
+    moving: () => false,
+    MutationObserver: NoopObserver,
+    ResizeObserver: NoopObserver,
+    requestAnimationFrame: fn => { rafQueue.push(fn); return rafQueue.length; },
+    cancelAnimationFrame() {},
+    setTimeout,
+    clearTimeout,
+    URLSearchParams,
+    performance,
+  };
+
+  const stats = vm.runInNewContext(source + '\nmountTokenStats()', ctx);
+  stats.apply(box, page);
+  const pill = footer.children[1];
+  // Under 1.25 zoom, 850px box corresponds to 680 CSS px -> full width; 687.5px -> 550 CSS px -> 'tight'.
+  assert.equal(pill.getAttribute('data-compact'), null);
+  curWidth = 687.5;
+  stats.apply(box, page);
+  assert.equal(pill.getAttribute('data-compact'), 'tight');
+
+  pill.trigger('click');
+  while (rafQueue.length) rafQueue.shift()();
+  assert.equal(popoverEl.style.maxWidth, '776px');
+  assert.equal(popoverEl.style.left, '300px');
+  assert.equal(popoverEl.style.top, '148px');
+});

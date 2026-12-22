@@ -55,6 +55,41 @@ function mountConversation() {
   const active = new Set();
   const resize = new ResizeObserver(scheduleScan);
   const observed = new Set();
+  // Linux positions the footer outside the scrolling column. Size the fade
+  // when either box resizes. CSS tracks the scroll offset without JS writes.
+  let fadeColumn, fadeFooter;
+  const fadeResize = new ResizeObserver(entries=>{
+    if (!fadeColumn) return;
+    const style=fadeColumn.style;
+    for (const entry of entries) {
+      const height=entry.borderBoxSize[0].blockSize+'px';
+      if (entry.target===fadeFooter) style.setProperty('--cp-footer-height',height);
+      if (entry.target===fadeColumn.parentElement) {
+        style.setProperty('--cp-port-height',height);
+        style.setProperty('--cp-port-inset',entry.contentRect.y+'px');
+      }
+    }
+    setAttr(fadeColumn,'data-cp-thread-fade','1');
+  });
+  function syncThreadFade(box) {
+    const enabled = box && de.dataset.codexOs==='linux' && !config.performanceMode &&
+      !config.reduceCodexMotion && (config.wallpaper.enabled || (config.ambientGlow && config.intensity>0));
+    const footer = enabled ? box.closest('[data-thread-scroll-footer]')?.parentElement : null;
+    const scroll = footer?.parentElement;
+    const column = scroll?.matches('[data-app-action-timeline-scroll]') && scroll.firstElementChild;
+    if (column===fadeColumn && footer===fadeFooter) return;
+    if (fadeColumn) {
+      fadeResize.disconnect();
+      fadeColumn.removeAttribute('data-cp-thread-fade');
+      for (const key of ['--cp-port-height','--cp-port-inset','--cp-footer-height']) fadeColumn.style.removeProperty(key);
+      fadeColumn=fadeFooter=null;
+    }
+    if (!column || column===footer || !column.querySelector(':scope > [data-thread-user-message-navigation-content]')) return;
+    fadeColumn=column;
+    fadeFooter=footer;
+    fadeResize.observe(scroll);
+    fadeResize.observe(footer,{box:'border-box'});
+  }
   function animate(el, frames, opts) {
     if (!moving() || config.reduceCodexMotion || paused() || !el?.animate) return;
     const anim = el.animate(frames, opts);
@@ -342,6 +377,7 @@ function mountConversation() {
     if (composer !== next) { endTyping(); endScroll(); releaseRim(); composer = next; rimDirty=true;pickerOpen=false; }
     if (pane !== main) { releaseSky(); pane = main; }
     const targets = new Set([...candidates, ...(pane ? [pane] : [])]);
+    syncThreadFade(composer);
     for (const el of observed) if (!targets.has(el)) { resize.unobserve(el); observed.delete(el); }
     for (const el of targets) if (!observed.has(el)) { observed.add(el); resize.observe(el); }
     home = !!composer && !composer.closest('[data-composer-placement="thread"],[data-thread-find-composer],[data-thread-scroll-footer]');
@@ -514,6 +550,7 @@ function mountConversation() {
     clearTimeout(taskTimer);taskTimer=0;
     endTyping(); clearTimeout(idleTimer);idleTimer=holdUntil=0;endScroll();
     resize.disconnect();observed.clear();observer.disconnect();
+    syncThreadFade(null);
     for(const anim of active)anim.cancel();
     if(sleeping && !disposed)feedback.suspend();else feedback.clear();
     controls.destroy();tasks.destroy();glass.destroy();

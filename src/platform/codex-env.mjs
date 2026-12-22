@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { linuxProfile, ownsLinuxPort, probeLinuxPackage } from './linux-codex.mjs';
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -46,13 +47,14 @@ export function probeCodexPackageSync({ force = false } = {}) {
   if (!force && cachedProbe && Date.now() - cachedProbeAt < 30000) {
     return cachedProbe;
   }
-  const info = runHelperSync(['-Action', 'probe']);
+  const info = process.platform === 'linux' ? probeLinuxPackage(readPortFileDetails) : runHelperSync(['-Action', 'probe']);
   cachedProbe = info;
   cachedProbeAt = Date.now();
   return info;
 }
 
 export async function probeCodexPackage({ force = false } = {}) {
+  if (process.platform === 'linux') return probeCodexPackageSync({ force });
   if (!force && cachedProbe && Date.now() - cachedProbeAt < 30000) {
     return cachedProbe;
   }
@@ -63,6 +65,10 @@ export async function probeCodexPackage({ force = false } = {}) {
 }
 
 export function findPackagedPortFileFast() {
+  if (process.platform === 'linux') {
+    const { portFile } = linuxProfile();
+    return fs.existsSync(portFile) ? { portFile, packageFamily: 'Codex' } : null;
+  }
   const localAppData = process.env.LOCALAPPDATA;
   if (localAppData) {
     const packagesDir = path.join(localAppData, 'Packages');
@@ -91,7 +97,7 @@ export function findPackagedPortFileFast() {
 export function readPortFileDetails(portFile) {
   try {
     if (!portFile || !fs.existsSync(portFile)) return null;
-    const st = fs.statSync(portFile);
+    const st = process.platform === 'linux' ? fs.lstatSync(portFile) : fs.statSync(portFile);
     if (!st.isFile() || st.size > 4096) return null;
     const lines = fs.readFileSync(portFile, 'utf8').trim().split(/\r?\n/);
     if (lines.length < 2) return null;
@@ -108,6 +114,7 @@ export function readPortFileDetails(portFile) {
 
 export async function verifyLoopbackEndpoint(port, expectedWsPath, { verifyProcessOwner = false } = {}) {
   try {
+    if (verifyProcessOwner && process.platform === 'linux' && !ownsLinuxPort(port)) return false;
     const res = await fetch(`http://127.0.0.1:${port}/json/version`, {
       redirect:'error', signal: AbortSignal.timeout(1500),
     });
@@ -122,7 +129,7 @@ export async function verifyLoopbackEndpoint(port, expectedWsPath, { verifyProce
     ) {
       return false;
     }
-    if (verifyProcessOwner) {
+    if (verifyProcessOwner && process.platform !== 'linux') {
       const check = await runHelperAsync(['-Action', 'verify-port', '-Port', String(port)]);
       return Boolean(check?.verified);
     }

@@ -257,14 +257,21 @@ function mountHomeHeatmap() {
     );
 
     const r = cellEl.getBoundingClientRect();
-    const tw = tip.offsetWidth || 160;
-    const th = tip.offsetHeight || 48;
+    // Tooltip lives on body, so convert viewport rects through its own CSS zoom.
+    const zoom = tip.currentCSSZoom || 1;
+    const pad = 10 * zoom;
+    const gap = 8 * zoom;
+    const maxWidth = Math.max(0, innerWidth / zoom - 20) + 'px';
+    if (tip.style.maxWidth !== maxWidth) tip.style.maxWidth = maxWidth;
+    const tr = tip.getBoundingClientRect?.();
+    const tw = tr?.width || (tip.offsetWidth || 160) * zoom;
+    const th = tr?.height || (tip.offsetHeight || 48) * zoom;
     let left = r.left + r.width / 2 - tw / 2;
-    left = Math.max(10, Math.min(innerWidth - tw - 10, left));
-    let top = r.top - th - 8;
-    if (top < 10) top = r.bottom + 8;
-    tip.style.left = Math.round(left) + 'px';
-    tip.style.top = Math.round(top) + 'px';
+    left = Math.max(pad, Math.min(innerWidth - tw - pad, left));
+    let top = r.top - th - gap;
+    if (top < pad) top = Math.max(pad, Math.min(innerHeight - th - pad, r.bottom + gap));
+    tip.style.left = Math.round(left / zoom) + 'px';
+    tip.style.top = Math.round(top / zoom) + 'px';
   }
 
   function findHomeMountPoint(box, pane) {

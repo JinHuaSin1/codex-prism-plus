@@ -1,7 +1,7 @@
 /**
  * Codex Prism — Read-Only Live DOM & CSS Contract Probe for OpenAI Codex Desktop
  * Performs zero DOM mutations and collects zero user chat/credential text.
- * Licensed under GPL-3.0-only
+ * Licensed under GPL-3.0-only · Modified 2026-12-20 for Linux sidebar backdrops.
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -35,7 +35,7 @@ export function inspectPrismLayout() {
   const [aside] = visible('#root [data-app-shell-workspace-row] > aside:has([data-sidebar-navigation-root])');
   const side = legacy || aside;
   const layer = side && getComputedStyle(side,'::before');
-  const paint = side && (!legacy && layer.content==='""' ? layer : getComputedStyle(side));
+  const paint = side && ((!legacy || flags.codexOs==='linux') && layer.content==='""' ? layer : getComputedStyle(side));
   const sidebarBlur = paint ? Array.from(paint.backdropFilter.matchAll(/blur\(([\d.]+)px\)/g)).some(m=>Number(m[1])>0) : null;
   const bars = visible('#root header[data-app-shell-titlebar="true"]');
   const issues = [];

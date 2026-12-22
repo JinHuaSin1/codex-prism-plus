@@ -19,7 +19,10 @@ const previousCompiler = previous ? await import(pathToFileURL(path.join(previou
 const uiSources = () => Object.fromEntries(UI_PARTS.map(name =>
   [name,fs.readFileSync(new URL('../src/runtime/'+name,import.meta.url),'utf8')]));
 const launch = process.env.PRISM_BROWSER_PATH
-  ? { executablePath:process.env.PRISM_BROWSER_PATH } : { channel:'msedge' };
+  ? { executablePath:process.env.PRISM_BROWSER_PATH } : { channel:process.platform === 'linux' ? 'chrome' : 'msedge' };
+// The 60 fps video test needs hardware compositing on Linux. With software
+// rendering the player can legitimately skip its high-rate presentation path.
+if (process.platform === 'linux' && process.env.DISPLAY) launch.args = ['--enable-gpu', '--use-angle=gl'];
 let browser;
 before(async () => { browser = await chromium.launch({ ...launch, headless:true }); });
 after(async () => { await browser?.close(); });

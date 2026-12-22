@@ -5,20 +5,21 @@
  * Licensed under GPL-3.0-only
  */
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { getPaths, readConfig, readRuntimeState } from '../src/config/store.mjs';
 import { readExistingDaemonPid, runDaemon, stopDaemonAndWait } from '../src/daemon/daemon.mjs';
 import { discoverActiveCodexEndpoint, probeCodexPackage } from '../src/platform/codex-env.mjs';
-import {
+import { resetUi } from '../src/updates/service.mjs';
+import { probeCodexCompat } from '../src/tools/probe-codex-compat.mjs';
+
+const {
   getScheduledTaskStatus,
   installEntrypoints,
   launchCodexAndEnsureDaemon,
   startDaemonDetached,
   uninstallEntrypoints,
-} from '../src/platform/win-launcher.mjs';
-import { resetUi } from '../src/updates/service.mjs';
-import { probeCodexCompat } from '../src/tools/probe-codex-compat.mjs';
+} = process.platform === 'linux'
+  ? await import('../src/platform/linux-launcher.mjs')
+  : await import('../src/platform/win-launcher.mjs');
 
 const args = process.argv.slice(2);
 const cmd = args[0] || 'status';
@@ -28,7 +29,7 @@ async function cmdInstall() {
   await stopDaemonAndWait();
   const entry = installEntrypoints();
   readConfig(); // ensure config.json exists
-  startDaemonDetached();
+  await startDaemonDetached();
 
   // Wait up to 6s for daemon PID and live attachment
   let daemonPid = 0;
@@ -76,7 +77,7 @@ async function cmdStatus() {
   console.log(
     JSON.stringify(
       {
-        installed: fs.existsSync(paths.daemonVbs),
+        installed: task.shortcutInstalled ?? fs.existsSync(paths.daemonVbs),
         dataDir: paths.root,
         daemonPid,
         daemonAlive: Boolean(daemonPid),
@@ -131,7 +132,7 @@ switch (cmd) {
     await cmdUninstall();
     break;
   case 'launch':
-    console.log(JSON.stringify(launchCodexAndEnsureDaemon(), null, 2));
+    console.log(JSON.stringify(await launchCodexAndEnsureDaemon(), null, 2));
     break;
   case 'daemon':
     await runDaemon();
@@ -139,7 +140,7 @@ switch (cmd) {
   case 'reset-ui': {
     const stopped=await stopDaemonAndWait();
     const reset=resetUi();
-    if(stopped.wasRunning)startDaemonDetached();
+    if(stopped.wasRunning)await startDaemonDetached();
     console.log(JSON.stringify({reset,restartRequested:stopped.wasRunning}));
     break;
   }

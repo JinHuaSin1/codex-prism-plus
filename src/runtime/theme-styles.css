@@ -1,3 +1,4 @@
+/* Codex Prism · GPL-3.0-only · Modified 2026-12-21 by XiGuaOhh for v0.4.2. */
 /* Codex Prism — Optical surfaces. GPL-3.0-only · 2026-12-14.
  * Palette values, caret and pixel stage adapted from RMvdesi/obsidian-prism. */
 html[data-codex-prism-enabled="1"] {
@@ -103,6 +104,8 @@ html[data-codex-prism-enabled="1"]:not([data-codex-prism-skin="host"]) {
   --app-color-text-foreground:var(--cp-ink)!important;
   --app-color-text-foreground-secondary:var(--cp-muted)!important;
   --app-color-text-foreground-tertiary:var(--cp-dim)!important;
+  --app-color-background-application-menu:var(--cp-card)!important;
+  --color-codex-application-menu:var(--cp-card)!important;
   --app-color-foreground-application-menu:var(--cp-ink)!important;
   --color-border:var(--cp-line)!important;
   --color-secondary-ghost-hover:var(--cp-hover)!important;
@@ -395,14 +398,16 @@ html[data-codex-prism-glass="1"]:not([data-codex-prism-wallpaper="1"]) {
 /* Scope the fallback to navigation outside a legacy wrapper. A cached
    sibling must not disable the active panel. Blur only the backdrop so
    fixed popovers retain their viewport coordinates. */
-:where(html[data-codex-prism-enabled="1"] #root [data-app-shell-workspace-row] > aside:has([data-sidebar-navigation-root])) {
+:where(html[data-codex-prism-enabled="1"] #root [data-app-shell-workspace-row] > aside:has([data-sidebar-navigation-root])),
+:where(html[data-codex-os="linux"][data-codex-prism-wallpaper="1"] #root [data-app-shell-left-panel-appearance]) {
   position:relative;
 }
 #root [data-app-shell-workspace-row] > aside:where(:has([data-sidebar-navigation-root]:not(
   [data-app-shell-left-panel-appearance], [data-app-shell-left-panel-appearance] *,
   [hidden], [hidden] *, [data-app-shell-active-page="false"] *
-))):not([data-app-shell-left-panel-appearance]) {
-  html[data-codex-prism-enabled="1"][data-codex-prism-wallpaper="1"] & {
+))):not([data-app-shell-left-panel-appearance]),
+:where(html[data-codex-os="linux"][data-codex-prism-wallpaper="1"]) #root [data-app-shell-left-panel-appearance] {
+  html[data-codex-prism-enabled="1"][data-codex-prism-wallpaper="1"]:not([data-codex-os="linux"]) & {
     isolation:isolate;
     background:transparent!important;
     &::before {
@@ -421,7 +426,7 @@ html[data-codex-prism-glass="1"]:not([data-codex-prism-wallpaper="1"]) {
   html[data-codex-prism-enabled="1"]:not([data-codex-prism-skin="host"]) & {
     background:linear-gradient(165deg,color-mix(in srgb,var(--cp-tint) 3%,transparent),transparent 46%);
   }
-  html[data-codex-prism-enabled="1"][data-codex-prism-wallpaper="1"] & {
+  html[data-codex-prism-enabled="1"][data-codex-prism-wallpaper="1"]:not([data-codex-os="linux"]) & {
     background:color-mix(in srgb,var(--cp-side) calc(var(--codex-prism-panel-alpha)*100%),transparent)!important;
     backdrop-filter:blur(18px) saturate(1.18);
   }
@@ -550,6 +555,140 @@ html[data-codex-prism-title-style="veil"] #root [data-app-shell-frame] {
 }
 @media (forced-colors:active) {
   html[data-codex-prism-title-style] { --cp-menu-opacity:1; }
+}
+
+/* Keep the mask aligned to the scrollport as the column moves. At the
+   start the column is below the top padding, at the end its bottom is
+   flush with the port. The extra overlap keeps the top edge offscreen. */
+@keyframes cp-thread-fade-position {
+  from {mask-position:0 calc(-96px - var(--cp-port-inset));}
+  to {mask-position:0 100%;}
+}
+/* A filter spanning the footer can leave a rectangular seam on wallpaper.
+   Limit the blur to the masked transcript. The editor, its controls and the
+   wallpaper are outside this backdrop root. Keep the sticky strip in the
+   existing bottom spacer so it contributes no additional scroll height. */
+@supports (animation-timeline:scroll(nearest block)) {
+  html[data-codex-os="linux"][data-codex-prism-enabled="1"]:is(
+    [data-codex-prism-wallpaper="1"],[data-codex-prism-glow="1"]
+  ) #root [data-app-action-timeline-scroll] > [data-cp-thread-fade] {
+    --cp-thread-edge:calc(100% - var(--cp-footer-height));
+    mask-image:linear-gradient(#000 calc(var(--cp-thread-edge) - 40px),#000e calc(var(--cp-thread-edge) - 30px),
+      #0008 calc(var(--cp-thread-edge) - 19px),#0002 calc(var(--cp-thread-edge) - 9px),transparent var(--cp-thread-edge));
+    mask-size:100% calc(96px + var(--cp-port-height));
+    mask-repeat:no-repeat;
+    mask-position:0 100%;
+    animation:cp-thread-fade-position linear both;
+    animation-timeline:scroll(nearest block);
+    &::after {
+      content:""; position:sticky; bottom:var(--cp-footer-height);
+      height:40px; margin-top:-40px; flex:none; pointer-events:none;
+      backdrop-filter:blur(4px);
+      mask-image:linear-gradient(transparent,#0001 20%,#0005 45%,#000c 75%,#000);
+    }
+    & ~ :has(> [data-thread-scroll-footer])::before {
+      content:none!important; backdrop-filter:none; mask-image:none;
+    }
+  }
+}
+
+/* Feather exposed edges only. A mask on the scroller itself would also
+   mask the editor and stop its glass sampling the wallpaper behind it. */
+html[data-codex-os="linux"][data-codex-prism-enabled="1"] {
+  --cp-fade-sides:linear-gradient(90deg,transparent,#0002 8px,#000d 24px,#000 32px,
+    #000 calc(100% - 32px),#000d calc(100% - 24px),#0002 calc(100% - 8px),transparent);
+  --cp-fade-band:linear-gradient(transparent,#0001 10%,#0005 22%,#000c 35%,
+    #000 48% 52%,#000c 65%,#0005 78%,#0001 90%,transparent);
+
+  &:is([data-codex-prism-glow="1"],[data-codex-prism-wallpaper="1"])
+  #root [data-app-action-timeline-scroll] > :has(> [data-thread-scroll-footer])::before {
+    inset-block-start:-36px!important;
+    mask-image:linear-gradient(transparent,#0001 10px,#0004 21px,#000b 36px,#000e 47px,#000 60px),
+      var(--cp-fade-sides);
+    mask-composite:intersect;
+  }
+  &[data-codex-prism-wallpaper="1"] #root {
+    & [data-app-shell-workspace-row] > aside:has([data-sidebar-navigation-root])::before,
+    & [data-app-shell-left-panel-appearance]::before {
+      mask-image:linear-gradient(transparent,#0003 10px,#000d 26px,#000 36px),
+        linear-gradient(to left,transparent,#0003 8px,#000d 24px,#000 32px);
+      mask-composite:intersect;
+    }
+    & [data-app-shell-main-surface] [data-app-shell-fade] {
+      mask-image:var(--cp-fade-band),var(--cp-fade-sides);
+      mask-composite:intersect;
+    }
+  }
+}
+
+/* The Linux pane clips at the first line of the transcript. Center one
+   blur across that boundary, using the native fade for size and placement
+   even as the sidebar or a split view resizes. The title bar is a sibling. */
+@supports (anchor-scope:--cp-fade) and (top:anchor(top)) {
+  html[data-codex-os="linux"][data-codex-prism-enabled="1"][data-codex-prism-wallpaper="1"]:not(
+    [data-codex-prism-perf-mode="performance"],[data-codex-prism-reduce-codex-motion="1"]
+  ) #root [data-app-shell-main-surface]:has([data-app-shell-main-pane] [data-app-shell-fade]) {
+    anchor-scope:--cp-fade;
+    & [data-app-shell-main-pane] [data-app-shell-fade] {
+      anchor-name:--cp-fade;
+      backdrop-filter:none;
+    }
+    &::after {
+      content:""; position:absolute; position-anchor:--cp-fade;
+      top:calc(anchor(top,0px) - anchor-size(height,0px)); left:anchor(left,0px);
+      width:anchor-size(width,0px); height:calc(2 * anchor-size(height,0px));
+      z-index:20; pointer-events:none; backdrop-filter:blur(7px);
+      mask-image:var(--cp-fade-band),var(--cp-fade-sides);
+      mask-composite:intersect;
+    }
+  }
+}
+
+/* The Linux application menu and the conversation header share a single
+   tint. Leave native drag regions, controls and the sidebar divider intact. */
+@media (forced-colors:none) {
+  html[data-codex-os="linux"][data-codex-prism-enabled="1"][data-codex-prism-wallpaper="1"][data-codex-prism-title-style]
+  #root [data-app-shell-frame][data-app-shell-application-menu-bar="true"] {
+    --cp-menu-height:var(--app-shell-application-menu-height,36px);
+    --cp-header-end:calc(var(--cp-menu-height) + var(--sidebar-navigation-header-height,46px));
+    background-image:linear-gradient(var(--cp-bar-edge),var(--cp-bar-fill) var(--cp-header-end),
+      transparent calc(var(--cp-header-end) + 90px))!important;
+    & > :is(.h-toolbar-sm,[data-app-shell-application-menu-bar]):has(> [role="menubar"]),
+    & > [role="menubar"] {
+      --color-text-tertiary:var(--cp-ink);
+      --cp-menu-opacity:.96;
+      background-color:transparent!important;
+      box-shadow:none;
+      backdrop-filter:none;
+    }
+    & [data-app-shell-main-surface] {
+      background:transparent!important;
+      box-shadow:none;
+      &::before {
+        content:""; position:absolute; inset:0; z-index:-2; pointer-events:none;
+        --cp-conv-tint:color-mix(in srgb,var(--cp-bg) calc(var(--codex-prism-conv-overlay)*100%),transparent);
+        background:linear-gradient(transparent 72%,color-mix(in srgb,var(--cp-bg) 20%,transparent)),
+          linear-gradient(transparent,var(--cp-conv-tint) var(--sidebar-navigation-header-height,46px));
+      }
+    }
+    &[data-app-shell-sidebar-open="true"] [data-app-shell-main-surface]::before {
+      mask-image:linear-gradient(90deg,transparent,#0002 8px,#000d 24px,#000 32px);
+    }
+    & [data-app-shell-surface-backing]::after {clip-path:inset(1px 0 0);}
+    &[data-app-shell-sidebar-open="false"] :is([data-app-shell-surface-backing],[data-app-shell-main-surface]) {
+      border-start-start-radius:0;
+    }
+    html[data-codex-prism-title-style="veil"] & {
+      --cp-bar-edge:color-mix(in srgb,var(--cp-side) 68%,transparent);
+      --cp-bar-fill:color-mix(in srgb,var(--cp-bg) 48%,transparent);
+    }
+    html[data-codex-prism-title-style="mist"] &::before {
+      content:""; position:absolute; inset:0 0 auto; height:calc(2 * var(--cp-menu-height));
+      pointer-events:none; backdrop-filter:var(--cp-menu-glass,none);
+      background:color-mix(in srgb,var(--cp-side) 46%,transparent);
+      mask-image:linear-gradient(#000 28%,#000e 44%,#0005 72%,#0001 90%,transparent);
+    }
+  }
 }
 
 /* Sidebar luminous indicator: vertical spectrum bar for selected rows and
